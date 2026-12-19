@@ -70,6 +70,17 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: user: app must start on the station PC with nothing else to install -> config store + first-run
+  auto scan + live settings + two-amplifier (combined) support built:
+  ConfigStore (schemaVersion 1, normalize/migrate) + JsonFileStore/MemoryStore; SpeScanner (probePort,
+  scanSpePorts); GroupAmplifierService (parallel execute, combined outcomes, aggregated snapshot);
+  App normal start = config mode (first run scans COM ports, writes data/config.json, combined when >1,
+  PGXL 9008), port open retry every 5 s, runtime.applyConfig live rebuild, hub keeps SSE; ApiRoutes runtime
+  based + GET/PUT /api/v1/config + POST /api/v1/scan + amplifiers list in state; SpeExpertDriver.start
+  startable again after failed open; electron/index env only as overrides; serve.js explicit simulator;
+  UI Settings tab (amp rows, scan, add/remove, combined, PGXL enable/port/host, save & apply).
+  Tests: config, scanner, group-amplifier, app-config (first-run scan + config API + retry) -> 119 node tests
+  + 6 UI tests green; coverage gates ok. EXE rebuilt with all of it (see above).
 - 2026-12-19: user: "is the code Python? make a Qt app exe for Windows, caesar UI/UX". Answer: no - Paxx is
   Node.js + Electron (the web UI / caesar style is already there); the Windows exe comes from
   electron-builder. Built it: `npm run dist` -> dist/Paxx-Setup-0.1.0.exe (123 MB, NSIS, serialport rebuilt

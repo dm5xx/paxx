@@ -191,3 +191,35 @@ html, body {
   .lcd-cells { grid-template-columns: repeat(4, 1fr); }
 }
 
+/* ---- tabs as buttons, settings page ------------------------------------------------------------ */
+button.tab { background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; font: inherit; }
+button.tab:hover { color: var(--fg); }
+
+.settings { display: flex; flex-direction: column; gap: 14px; }
+.settings-line { display: flex; gap: 10px; align-items: baseline; }
+.settings-label { color: var(--amber); font-weight: 600; min-width: 120px; }
+.settings-block { border: 1px solid #1c2630; border-radius: 8px; padding: 12px; background: #0d1217; }
+.settings-head { color: #6fa3d6; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 10px; }
+.settings-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.amp-rows { display: flex; flex-direction: column; gap: 8px; }
+.amp-row {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 8px; border: 1px solid #1c2630; border-radius: 8px; background: #111920;
+}
+.amp-row input, .amp-row select, .field input {
+  background: #0b1116; color: var(--fg); border: 1px solid #2a3541; border-radius: 6px;
+  padding: 5px 8px; font: inherit; font-size: 13px;
+}
+.amp-row input.name { min-width: 190px; }
+.amp-row .row-label { color: var(--muted); font-size: 11px; }
+.btn {
+  background: #1b222a; color: var(--fg); border: 1px solid #2a3541; border-bottom: 2px solid var(--blue);
+  border-radius: 6px; padding: 6px 12px; font: inherit; font-size: 12px; cursor: pointer;
+}
+.btn:hover { border-color: #3c4b5a; }
+.btn.primary { border-bottom-color: var(--green); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.danger { border-bottom-color: var(--red); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; margin-right: 14px; }
+

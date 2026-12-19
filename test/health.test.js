@@ -5,9 +5,9 @@ const assert = require('node:assert/strict');
 const { createApp } = require('../src/app/App');
 const pkg = require('../package.json');
 
-/** Starts the app on a free loopback port. */
+/** Starts the app on a free loopback port (no amplifier, no config file). */
 async function start() {
-  const app = createApp({ log: () => {} });
+  const app = createApp({ log: () => {}, amplifier: 'none' });
   const info = await app.start({ port: 0 });
   return { app, base: info.url };
 }
@@ -59,7 +59,7 @@ test('unknown API path answers 404 json', async () => {
 });
 
 test('start reports the bound address and close can be called twice', async () => {
-  const app = createApp({ log: () => {} });
+  const app = createApp({ log: () => {}, amplifier: 'none' });
   const info = await app.start({ port: 0 });
   assert.equal(info.host, '127.0.0.1');
   assert.equal(info.url, `http://127.0.0.1:${info.port}`);

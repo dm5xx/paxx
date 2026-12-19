@@ -6,7 +6,7 @@ const { createApp } = require('../src/app/App');
 const { OUTCOME } = require('../src/core/model/outcomes');
 
 async function startApp(options = {}) {
-  const app = createApp({ log: () => {}, ...options });
+  const app = createApp({ log: () => {}, amplifier: 'simulator', ...options });
   const info = await app.start({ port: 0 });
   return { app, base: info.url };
 }
@@ -163,7 +163,7 @@ test('without an amplifier the state is empty and commands fail honestly', async
   try {
     const res = await fetch(`${base}/api/v1/state`);
     assert.deepEqual(await res.json(), {
-      amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null,
+      amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null, amplifiers: [],
     });
     const cmd = await postCommand(base, { type: 'operate.set', operate: true });
     assert.equal(cmd.status, 200);

@@ -151,10 +151,40 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
   late alert, fast failure, unsupported, no amplifier), `pgxl-replay.test.js` (replays the three captured
   OpsLog sessions from `test/fixtures/opslog-pgxl-*.log` against the endpoint with the simulated SPE).
 
+## Configuration and multi-amplifier setup (no env vars needed)
+
+- `src/core/config/ConfigStore.js`: `schemaVersion: 1`, `{ amplifiers: [{id, name, kind: 'spe-serial', path,
+  model}], combined, pgxl: {enabled, port (0 = any free), host} }`; `normalizeConfig` validates and reports
+  all issues; `migrate` refuses newer schemas (STEPS table for future migrations); ConfigStore load/save via
+  IStore. `src/adapters/JsonFileStore.js` = atomic JSON file store + MemoryStore for tests.
+- `src/drivers/spe-expert/SpeScanner.js`: `probePort` (opens 115200 8N1, DTR/RTS low, sends STATUS key, waits
+  for a valid status frame) and `scanSpePorts` over `SerialPort.list()`.
+- `src/core/amp/GroupAmplifierService.js`: several AmplifierServices as one target (`combined`): same
+  interface as AmplifierService; execute on all members in parallel, outcomes combined (CONFIRMED if all
+  confirmed, else first non-success with joined reasons); snapshot aggregated (watts/amps summed,
+  temperatures/volts/SWR max, warnings/alarms joined, operate only if all operate, link only if all
+  connected); capabilities = intersection.
+- `src/app/App.js`: normal start (`amplifier` option absent) loads `dataDir/config.json`; if none: scans the
+  serial ports, writes the config (found amps; `combined: found.length > 1`; PGXL on 9008/127.0.0.1), then
+  starts runtime (router + AmplifierServices or group + drivers + PgxlServer). A port that cannot be opened
+  is retried every `retryMs` (5 s) and does not stop the app (`SpeExpertDriver.start` keeps the driver
+  startable after a failed open). `runtime.applyConfig(raw)` saves and rebuilds the runtime live (hub keeps
+  SSE clients); `runtime.scan`, `runtime.listPorts`. Explicit mode (`amplifier: 'simulator'|'serial'|'none'`)
+  still builds a fixed setup (tests, special runs); pgxlPort default null there.
+- `src/server/ApiRoutes.js`: runtime-based (`runtime.router`, `runtime.hub`); new routes `GET /api/v1/config`
+  (config, editable, ports, pgxl info/error), `PUT /api/v1/config` (400 invalid_json / 400 invalid_config with
+  issues / 409 config_disabled in explicit mode), `POST /api/v1/scan`; `/api/v1/state` carries
+  `amplifiers: [{id, name, link}]`.
+- `electron/main.js` + `src/index.js`: normal start = config mode (data dir `%APPDATA%/Paxx/data` resp.
+  `./data` or `PAXX_DATA_DIR`); env vars only as overrides (`PAXX_AMPLIFIER` etc.).
+- `public/`: topbar tabs Panel / Settings; Settings view (amp rows with name/port/model, Scan serial ports,
+  + Add amplifier, Remove, Combined checkbox, PGXL enabled/port/host, Save & apply; read-only notice in
+  explicit mode); device subtitle shows the amplifier name.
+
 ## Next
 
-- Config store (`config.json` with schemaVersion + migrations), transport selection (serial port + TCP), LAN
-  bind/token for the HTTP API, Electron wiring check (`npm run app`), settings tab in the UI.
-- Acceptance run on the station PC: Paxx (`PAXX_AMPLIFIER=serial PAXX_SERIAL_PORT=COM3 npm start`) with OpsLog
-  configured as PGXL 127.0.0.1:9008 driving the real 2K-FA.
-- Manual chapters for settings, HTTP API and the bridge; screenshots via `npm run manual`.
+- Acceptance run on the station PC with the installer: install `Paxx-Setup-0.1.0.exe`, start it (first start
+  scans COM3/COM4), check Settings, then OpsLog as PGXL 127.0.0.1:9008 driving the two 2K-FAs.
+- UI: amplifier selector when several non-combined amps exist (`state.amplifiers`), chapter screenshots for
+  the Settings tab.
+- Release procedure (git tag + gh release) when the user asks; code signing / own icon still open.

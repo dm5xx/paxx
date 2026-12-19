@@ -77,6 +77,29 @@ and the HTTP API on one side, the PGXL port on the other - there is no mode swit
 - `PAXX_PGXL_PORT=off` switches the port off, `PAXX_PGXL_HOST=0.0.0.0` opens it for other computers in the
   LAN (default: only this computer, `127.0.0.1`).
 
+## First start and Settings
+
+Paxx finds its amplifiers by itself. On the first start it looks at the serial ports of the computer (each
+port is opened briefly with DTR/RTS low and asked for its status; only an SPE Expert answers), puts what it
+finds into the list of amplifiers and saves that in `config.json` in the data folder (`%APPDATA%\Paxx\data`
+for the installed app, `data` next to the sources for `npm start`). Every start after that uses the saved
+configuration. An amplifier that is switched off or a port that is busy does not stop Paxx: the window
+opens, the amplifier shows as offline, and Paxx retries the port every five seconds.
+
+The **Settings** tab (next to Panel in the top bar) shows the configuration:
+
+- **Amplifiers** - one row per amplifier with name, COM port and model (Expert 2K-FA / 1.3K-FA).
+  **Scan serial ports** looks for SPE amplifiers again and adds new ones; **+ Add amplifier** adds a row by
+  hand (pick the COM port in the row); **Remove** deletes one.
+- **Combined** - tick it when the amplifiers share one combiner (like OpsLog's "Amplificateurs commandés
+  ensemble"): standby/operate and on/off then act on all of them at once and the panel shows one combined
+  view (output power and current added up, temperatures the hottest reading).
+- **PowerGenius XL endpoint** - the TCP port for OpsLog and other PGXL clients (default 9008; `enabled`
+  switches it off). Listen address `127.0.0.1` = this computer only, `0.0.0.0` = other computers in the LAN
+  may connect. The line above the blocks says whether the endpoint is listening.
+- **Save & apply** writes `config.json` and starts the amplifiers and the endpoint with the new setup right
+  away - the window does not need a restart.
+
 ## Screenshots
 
 The picture above is produced by a script, not by hand: `npm run manual` starts a fresh Paxx with the

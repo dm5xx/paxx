@@ -24,19 +24,18 @@ function logger(file) {
 
 async function startServer(log) {
   const dataDir = path.join(app.getPath('userData'), 'data');
-  // Same environment as the standalone entry: PAXX_AMPLIFIER (simulator | serial | none),
-  // PAXX_SERIAL_PORT (e.g. COM3), PAXX_PGXL_PORT (default 9008, 'off' disables), PAXX_PGXL_HOST.
-  const pgxlEnv = process.env.PAXX_PGXL_PORT === undefined ? '9008' : process.env.PAXX_PGXL_PORT;
-  const pgxlPort = pgxlEnv === 'off' || pgxlEnv === '' ? null : Number(pgxlEnv);
-  paxx = createApp({
-    dataDir,
-    log,
-    amplifier: process.env.PAXX_AMPLIFIER || 'simulator',
-    serialPath: process.env.PAXX_SERIAL_PORT || null,
-    pgxlPort,
-    pgxlHost: process.env.PAXX_PGXL_HOST || '127.0.0.1',
-  });
-  // a free loopback port per start; the configured LAN port comes with the settings page (phase 4)
+  // Normal start: the stored config decides (data/config.json; first start scans the serial ports for
+  // SPE amplifiers and writes it). Environment overrides only for special runs: PAXX_AMPLIFIER
+  // (simulator | serial | none), PAXX_SERIAL_PORT, PAXX_PGXL_PORT (default 9008 in the config).
+  const amplifier = process.env.PAXX_AMPLIFIER || null;
+  const pgxlEnv = process.env.PAXX_PGXL_PORT;
+  const options = { dataDir, log };
+  if (amplifier) options.amplifier = amplifier;
+  if (process.env.PAXX_SERIAL_PORT) options.serialPath = process.env.PAXX_SERIAL_PORT;
+  if (pgxlEnv !== undefined) options.pgxlPort = pgxlEnv === 'off' || pgxlEnv === '' ? null : Number(pgxlEnv);
+  if (process.env.PAXX_PGXL_HOST) options.pgxlHost = process.env.PAXX_PGXL_HOST;
+  paxx = createApp(options);
+  // a free loopback port per start; the UI port is internal to the app window
   return paxx.start({ port: 0, host: '127.0.0.1' });
 }
 

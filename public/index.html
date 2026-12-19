@@ -17,7 +17,8 @@
       <div class="device-sub" id="device-sub">connecting...</div>
     </div>
     <nav class="tabs" aria-label="Views">
-      <span class="tab is-active" aria-current="page">Panel</span>
+      <button class="tab is-active" id="tab-panel" type="button">Panel</button>
+      <button class="tab" id="tab-settings" type="button">Settings</button>
     </nav>
     <div class="topbar-right">
       <span class="live" id="live">offline</span>
@@ -25,48 +26,87 @@
   </header>
 
   <main class="content">
-    <section class="card" aria-labelledby="panel-title">
-      <div class="card-head">
-        <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="panel-title">Front panel</h2></div>
-        <span class="card-meta" id="panel-model"></span>
-      </div>
-      <div class="card-body">
-        <div id="panel-body"></div>
-        <div class="hint" id="hint" role="status"></div>
-      </div>
-    </section>
+    <div id="view-panel">
+      <section class="card" aria-labelledby="panel-title">
+        <div class="card-head">
+          <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="panel-title">Front panel</h2></div>
+          <span class="card-meta" id="panel-model"></span>
+        </div>
+        <div class="card-body">
+          <div id="panel-body"></div>
+          <div class="hint" id="hint" role="status"></div>
+        </div>
+      </section>
 
-    <section class="card" aria-labelledby="meters-title">
-      <div class="card-head">
-        <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="meters-title">Meters</h2></div>
-        <span class="card-meta">live values</span>
-      </div>
-      <div class="card-body">
-        <div class="tiles" id="meter-tiles"></div>
-      </div>
-    </section>
+      <section class="card" aria-labelledby="meters-title">
+        <div class="card-head">
+          <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="meters-title">Meters</h2></div>
+          <span class="card-meta">live values</span>
+        </div>
+        <div class="card-body">
+          <div class="tiles" id="meter-tiles"></div>
+        </div>
+      </section>
 
-    <section class="card" aria-labelledby="conditions-title">
-      <div class="card-head">
-        <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="conditions-title">Conditions</h2></div>
-        <span class="card-meta" id="conditions-meta"></span>
-      </div>
-      <div class="card-body">
-        <div class="chips" id="conditions"></div>
-      </div>
-    </section>
+      <section class="card" aria-labelledby="conditions-title">
+        <div class="card-head">
+          <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="conditions-title">Conditions</h2></div>
+          <span class="card-meta" id="conditions-meta"></span>
+        </div>
+        <div class="card-body">
+          <div class="chips" id="conditions"></div>
+        </div>
+      </section>
 
-    <section class="card" aria-labelledby="activity-title">
-      <div class="card-head">
-        <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="activity-title">Activity</h2></div>
-        <span class="card-meta">last commands and their outcome</span>
-      </div>
-      <div class="card-body">
-        <ol class="activity" id="activity"></ol>
-      </div>
-    </section>
+      <section class="card" aria-labelledby="activity-title">
+        <div class="card-head">
+          <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="activity-title">Activity</h2></div>
+          <span class="card-meta">last commands and their outcome</span>
+        </div>
+        <div class="card-body">
+          <ol class="activity" id="activity"></ol>
+        </div>
+      </section>
+    </div>
+
+    <div id="view-settings" hidden>
+      <section class="card" aria-labelledby="settings-title">
+        <div class="card-head">
+          <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="settings-title">Settings</h2></div>
+          <span class="card-meta" id="settings-meta"></span>
+        </div>
+        <div class="card-body settings">
+          <div class="settings-line"><span class="settings-label">PGXL endpoint</span><span id="pgxl-status" class="muted">-</span></div>
+
+          <div class="settings-block">
+            <div class="settings-head">Amplifiers</div>
+            <div id="amp-rows" class="amp-rows"></div>
+            <div class="settings-actions">
+              <button class="btn" id="btn-scan" type="button">Scan serial ports</button>
+              <button class="btn" id="btn-add-amp" type="button">+ Add amplifier</button>
+              <span class="muted" id="scan-msg" role="status"></span>
+            </div>
+          </div>
+
+          <label class="check"><input type="checkbox" id="cfg-combined">
+            Combined: standby/operate/on/off act on all amplifiers at once (one combiner)</label>
+
+          <div class="settings-block">
+            <div class="settings-head">PowerGenius XL endpoint (TCP, for OpsLog and other PGXL clients)</div>
+            <label class="check"><input type="checkbox" id="cfg-pgxl-enabled"> enabled</label>
+            <label class="field">Port <input type="number" id="cfg-pgxl-port" min="0" max="65535" step="1"></label>
+            <label class="field">Listen address <input type="text" id="cfg-pgxl-host" size="16"></label>
+            <div class="muted">127.0.0.1 = this computer only; 0.0.0.0 = other computers in the LAN may connect.</div>
+          </div>
+
+          <div class="settings-actions">
+            <button class="btn primary" id="btn-save" type="button">Save &amp; apply</button>
+            <span class="muted" id="settings-msg" role="status"></span>
+          </div>
+        </div>
+      </section>
+    </div>
   </main>
   <script type="module" src="/app.js"></script>
 </body>
 </html>
-

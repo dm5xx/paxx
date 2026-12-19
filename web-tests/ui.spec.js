@@ -66,3 +66,18 @@ test('back in standby, TUNE is accepted and the command list keeps the history',
   // the list lives in the page, not on the server: this page load sent Operate + Tune
   await expect(page.locator('#activity .activity-row')).toHaveCount(2);
 });
+
+test('the Settings tab shows the configuration form (read-only in the test run)', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#live')).toHaveText('live');
+  await page.click('#tab-settings');
+  await expect(page.locator('#view-settings')).toBeVisible();
+  await expect(page.locator('#view-panel')).toBeHidden();
+  await expect(page.locator('#settings-meta')).toHaveText('read-only (test run)');
+  await expect(page.locator('#btn-save')).toBeDisabled();
+  await expect(page.locator('#btn-add-amp')).toBeDisabled();
+  await expect(page.locator('#pgxl-status')).toHaveText('disabled');
+  await page.click('#tab-panel');
+  await expect(page.locator('#view-panel')).toBeVisible();
+  await expect(page.locator('.lcd-mode-text')).toHaveText('Standby');
+});

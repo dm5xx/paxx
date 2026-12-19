@@ -9,17 +9,24 @@ const { createApp } = require('./app/App');
 const pkg = require('../package.json');
 
 async function main() {
-  // PGXL endpoint: on port 9008 by default, PAXX_PGXL_PORT=off disables it, PAXX_PGXL_HOST for LAN access.
-  const pgxlEnv = process.env.PAXX_PGXL_PORT === undefined ? '9008' : process.env.PAXX_PGXL_PORT;
-  const pgxlPort = pgxlEnv === 'off' || pgxlEnv === '' ? null : Number(pgxlEnv);
-  const app = createApp({
-    dataDir: process.env.PAXX_DATA_DIR || null,
-    amplifier: process.env.PAXX_AMPLIFIER || 'simulator',
-    serialPath: process.env.PAXX_SERIAL_PORT || null,
-    pgxlPort,
-    pgxlHost: process.env.PAXX_PGXL_HOST || '127.0.0.1',
+  // Normal start: data/config.json decides (first start scans the serial ports for SPE amplifiers).
+  // Overrides for special runs: PAXX_AMPLIFIER (simulator | serial | none), PAXX_SERIAL_PORT,
+  // PAXX_PGXL_PORT (when PAXX_AMPLIFIER is set), PAXX_PGXL_HOST; PAXX_DATA_DIR for the data directory.
+  const path = require('node:path');
+  const options = {
+    dataDir: process.env.PAXX_DATA_DIR || path.join(process.cwd(), 'data'),
     log: (msg) => console.log(msg),
-  });
+  };
+  if (process.env.PAXX_AMPLIFIER) {
+    options.amplifier = process.env.PAXX_AMPLIFIER;
+    options.serialPath = process.env.PAXX_SERIAL_PORT || null;
+    if (process.env.PAXX_PGXL_PORT !== undefined) {
+      options.pgxlPort = process.env.PAXX_PGXL_PORT === 'off' || process.env.PAXX_PGXL_PORT === ''
+        ? null : Number(process.env.PAXX_PGXL_PORT);
+    }
+    if (process.env.PAXX_PGXL_HOST) options.pgxlHost = process.env.PAXX_PGXL_HOST;
+  }
+  const app = createApp(options);
   const info = await app.start({
     port: Number(process.env.PAXX_PORT || 0),
     host: process.env.PAXX_HOST || '127.0.0.1',

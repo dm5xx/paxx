@@ -17,30 +17,38 @@ function health() {
   return { status: 'ok', name: 'paxx', version: pkg.version };
 }
 
-/** Snapshot for API clients and the UI: router snapshot of the target plus its capabilities. */
-function statePayload(router) {
-  const snap = router.snapshot(SOURCE);
-  if (!snap) return { amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null };
+/** Snapshot for API clients and the UI: target snapshot, capabilities and the list of amplifiers. */
+function statePayload(runtime) {
+  const router = runtime.router;
+  const snap = router ? router.snapshot(SOURCE) : null;
+  if (!snap) {
+    return { amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null, amplifiers: [] };
+  }
   const service = router.amplifiers.get(snap.amplifierId);
-  return { ...snap, capabilities: service ? service.capabilities : null };
+  const amplifiers = [...router.amplifiers.values()].map((s) => ({
+    id: s.id, name: runtime.names.get(s.id) || s.id, link: s.snapshot().link,
+  }));
+  return { ...snap, capabilities: service ? service.capabilities : null, amplifiers };
 }
 
-/** POST body (JSON text) -> validated generic command -> route through the bridge -> outcome. */
-function commandHandler(router, body, json) {
+/** PUT body (JSON text) -> validated generic command -> route through the bridge -> outcome. */
+function commandHandler(runtime, body, json) {
   let command;
   try {
     command = JSON.parse(body);
   } catch {
     return json(400, { error: 'invalid_json' });
   }
+  const router = runtime.router;
+  if (!router) return json(200, { phase: 'failed', reason: 'no amplifier configured' });
   return router.send(SOURCE, command).then((outcome) => json(200, outcome));
 }
 
 /**
- * Server-sent events: one initial `state` event, then every state change of the router and a comment
- * line as heartbeat. The connection ends when the client closes it (or the server closes the socket).
+ * Server-sent events: one initial `state` event, then every state change of the bridge and a comment
+ * line as heartbeat. The runtime hub survives a reconfiguration (config change, amplifier switch).
  */
-function eventsHandler(router, { req, res }, heartbeatMs) {
+function eventsHandler(runtime, { req, res }, heartbeatMs) {
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-cache',
@@ -49,34 +57,62 @@ function eventsHandler(router, { req, res }, heartbeatMs) {
   const write = (text) => {
     if (!res.writableEnded) res.write(text);
   };
-  const sendState = () => write(`event: state\ndata: ${JSON.stringify(statePayload(router))}\n\n`);
+  const sendState = () => write(`event: state\ndata: ${JSON.stringify(statePayload(runtime))}\n\n`);
   const heartbeat = setInterval(() => write(': ping\n\n'), heartbeatMs);
   if (typeof heartbeat.unref === 'function') heartbeat.unref();
-  const onState = () => sendState();
-  router.on('state', onState);
+  runtime.hub.on('state', sendState);
   req.on('close', () => {
     clearInterval(heartbeat);
-    router.off('state', onState);
+    runtime.hub.off('state', sendState);
   });
   sendState();
 }
 
+/** Settings page: stored config, the serial ports of this computer and the PGXL endpoint state. */
+async function configHandler(runtime, json) {
+  return json(200, {
+    editable: Boolean(runtime.editable),
+    config: runtime.config,
+    ports: await runtime.listPorts(),
+    pgxl: runtime.pgxlInfo,
+    pgxlError: runtime.pgxlError,
+  });
+}
+
+/** Settings page: validate, save and apply a new config (amplifiers, combiner, PGXL endpoint). */
+async function saveConfigHandler(runtime, body, json) {
+  if (!runtime.editable) return json(409, { error: 'config_disabled' });
+  let raw;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    return json(400, { error: 'invalid_json' });
+  }
+  try {
+    const config = await runtime.applyConfig(raw);
+    return json(200, { config, state: statePayload(runtime) });
+  } catch (e) {
+    if (e.issues) return json(400, { error: 'invalid_config', issues: e.issues });
+    return json(500, { error: 'apply_failed', message: e.message });
+  }
+}
+
 /**
- * Routes of the HTTP API. Without a router only the health route exists (unit tests, early start).
- * @param {{router?: object|null, sseHeartbeatMs?: number}} [options]
+ * Routes of the HTTP API.
+ * @param {{runtime: object, sseHeartbeatMs?: number}} options
  * @returns {{method: string, path: string, handler: Function}[]}
  */
-function buildApiRoutes({ router = null, sseHeartbeatMs = SSE_HEARTBEAT_MS } = {}) {
-  const routes = [
+function buildApiRoutes({ runtime, sseHeartbeatMs = SSE_HEARTBEAT_MS } = {}) {
+  if (!runtime) throw new Error('runtime is required');
+  return [
     { method: 'GET', path: '/api/v1/health', handler: ({ json }) => json(200, health()) },
+    { method: 'GET', path: '/api/v1/state', handler: ({ json }) => json(200, statePayload(runtime)) },
+    { method: 'POST', path: '/api/v1/commands', handler: ({ body, json }) => commandHandler(runtime, body, json) },
+    { method: 'GET', path: '/api/v1/events', handler: (ctx) => eventsHandler(runtime, ctx, sseHeartbeatMs) },
+    { method: 'GET', path: '/api/v1/config', handler: ({ json }) => configHandler(runtime, json) },
+    { method: 'PUT', path: '/api/v1/config', handler: ({ body, json }) => saveConfigHandler(runtime, body, json) },
+    { method: 'POST', path: '/api/v1/scan', handler: async ({ json }) => json(200, { found: await runtime.scan() }) },
   ];
-  if (!router) return routes;
-  routes.push(
-    { method: 'GET', path: '/api/v1/state', handler: ({ json }) => json(200, statePayload(router)) },
-    { method: 'POST', path: '/api/v1/commands', handler: ({ body, json }) => commandHandler(router, body, json) },
-    { method: 'GET', path: '/api/v1/events', handler: (ctx) => eventsHandler(router, ctx, sseHeartbeatMs) },
-  );
-  return routes;
 }
 
 module.exports = { API_VERSION, SOURCE, SSE_HEARTBEAT_MS, buildApiRoutes, health, statePayload };

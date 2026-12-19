@@ -3,7 +3,8 @@
 | Task | Command | Notes |
 |---|---|---|
 | Install deps | `npm install` | needs network; Electron binary is downloaded on first `npx electron` / `npm run app` |
-| Run server | `npm start` | standalone, prints the URL (port 0 = free port; `PAXX_PORT`, `PAXX_HOST`, `PAXX_DATA_DIR`) |
+| Run server | `npm start` | normal start: `data/config.json` (first start scans the COM ports for SPEs), PGXL on 9008, UI on a free port; `PAXX_PORT`, `PAXX_HOST`, `PAXX_DATA_DIR` |
+| Demo without hardware | `PAXX_AMPLIFIER=simulator PAXX_PGXL_PORT=off npm start` | explicit mode: no config file, no scan, no PGXL port |
 | Run with the real SPE | `PAXX_AMPLIFIER=serial PAXX_SERIAL_PORT=COM5 npm start` | also `PAXX_AMPLIFIER=none`; start fails when the port cannot be opened |
 | PGXL endpoint | on by default in `npm start` (TCP 9008, 127.0.0.1) | `PAXX_PGXL_PORT=off` disables, `PAXX_PGXL_HOST=0.0.0.0` for LAN clients; `createApp({ pgxlPort })` in code |
 | Probe the real SPE (read only) | `node tools/spe-probe.js COM5 5` | opens with DTR/RTS low, only sends the STATUS key (0x90), prints the decoded state |

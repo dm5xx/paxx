@@ -83,7 +83,7 @@ async function waitState(base, predicate, timeoutMs = 4000) {
 
 /** Paxx with the simulated amplifier and the PGXL endpoint on a free port. */
 async function startEndpoint(options = {}) {
-  const app = createApp({ log: () => {}, pgxlPort: 0, ...options });
+  const app = createApp({ log: () => {}, amplifier: 'simulator', pgxlPort: 0, ...options });
   const info = await app.start({ port: 0 });
   if (options.amplifier !== 'none') await waitState(info.url, (b) => b.link === 'connected');
   return { app, base: info.url, pgxlPort: info.pgxl.port };

@@ -19,9 +19,15 @@ Work in progress - see `.claude/context/progress.md` for the phase the project i
 
 ```
 npm install
-npm start           # local server + UI on a free port, prints the URL
-npm run app         # Electron app (single instance, own window)
+npm start           # normal start: scans the serial ports on the first run, config in ./data/config.json,
+                    # PGXL endpoint on TCP 9008, UI on a free port (prints the URL)
+npm run app         # Electron app (single instance, own window; same config in %APPDATA%\Paxx\data)
 ```
+
+Without any hardware (demo / tests): `PAXX_AMPLIFIER=simulator PAXX_PGXL_PORT=off npm start`.
+A packaged Windows installer comes from `npm run dist` (electron-builder, `dist/Paxx-Setup-<version>.exe`):
+install it and start Paxx - the first start scans the COM ports for SPE amplifiers, everything else is
+changed in the Settings tab of the app.
 
 ## Tests
 

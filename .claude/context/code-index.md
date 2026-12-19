@@ -5,18 +5,21 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/
 
-- index.js (36)
+- index.js (43)
   decl: `main`
 
 ### src/adapters/
 
+- JsonFileStore.js (57)
+  decl: `JsonFileStore`, `MemoryStore`
+  exports: `{ JsonFileStore, MemoryStore };`
 - SerialPortTransport.js (89)
   decl: `SerialPortTransport`
   exports: `{ SerialPortTransport };`
 
 ### src/app/
 
-- App.js (71)
+- App.js (247)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -30,6 +33,9 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - AmplifierService.js (111)
   decl: `AmplifierService`
   exports: `{ AmplifierService };`
+- GroupAmplifierService.js (137)
+  decl: `combineResults`, `aggregateStates`, `GroupAmplifierService`
+  exports: `{ GroupAmplifierService, combineResults, aggregateStates };`
 
 ### src/core/bridge/
 
@@ -39,6 +45,12 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - EarlyReply.js (71)
   decl: `EarlyReplyGate`
   exports: `{ EarlyReplyGate, OK_PHASES };`
+
+### src/core/config/
+
+- ConfigStore.js (125)
+  decl: `emptyConfig`, `migrate`, `normalizeConfig`, `ConfigStore`
+  exports: `{`
 
 ### src/core/model/
 
@@ -59,9 +71,12 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/drivers/spe-expert/
 
-- SpeExpertDriver.js (416)
+- SpeExpertDriver.js (417)
   decl: `capabilitiesFor`, `SpeExpertDriver`
   exports: `{ SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER };`
+- SpeScanner.js (81)
+  decl: `probePort`, `scanSpePorts`
+  exports: `{ scanSpePorts, probePort };`
 - SpeSimulator.js (180)
   decl: `formatStatusPayload`, `SpeSimulator`
   exports: `{ SpeSimulator, formatStatusPayload, POWER_CYCLE };`
@@ -85,8 +100,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/server/
 
-- ApiRoutes.js (82)
-  decl: `health`, `statePayload`, `commandHandler`, `eventsHandler`, `buildApiRoutes`
+- ApiRoutes.js (118)
+  decl: `health`, `statePayload`, `commandHandler`, `eventsHandler`, `configHandler`, `saveConfigHandler`, `buildApiRoutes`
   exports: `{ API_VERSION, SOURCE, SSE_HEARTBEAT_MS, buildApiRoutes, health, statePayload };`
 - HttpServer.js (158)
   decl: `HttpServer`, `readBody`, `sendJson`
@@ -97,17 +112,17 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### electron/
 
-- main.js (158)
+- main.js (157)
   decl: `logger`, `startServer`, `ownOrigin`, `guard`, `openWindow`, `buildMenu`, `startUpdater`
 
 ### public/
 
-- app.js (315)
-  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applySnapshot`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`
-- index.html (72)
+- app.js (481)
+  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applySnapshot`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`, `showView`, `loadSettings`, `renderAmpRow`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
+- index.html (112)
 - panel.js (194)
   decl: `num`, `spePanel`
-- style.css (193)
+- style.css (225)
 
 ### tools/
 
@@ -128,14 +143,19 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `makeService`
 - api.test.js (175)
   decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
+- app-config.test.js (199)
+  decl: `wiredPortClass`
 - bridge-router.test.js (86)
   decl: `makeAmp`
 - capabilities-state.test.js (62)
+- config.test.js (84)
 - early-reply.test.js (83)
   decl: `sleep`, `makeGate`
 - fake-driver.js (49)
   decl: `FakeDriver`
   exports: `{ FakeDriver, SPE_2K_FA_CAPABILITIES };`
+- group-amplifier.test.js (107)
+  decl: `makeGroup`
 - health.test.js (68)
   decl: `start`
 - http-server.test.js (118)
@@ -150,6 +170,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   exports: `{ TestClient, waitState, startEndpoint, sleep };`
 - pgxl-replay.test.js (55)
   decl: `commandsOf`
+- scanner.test.js (69)
+  decl: `fakePortClass`
 - serial-transport.test.js (162)
   decl: `FakeSerialPort`
 - spe-driver-faults.test.js (89)
@@ -170,6 +192,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 - ALARM_IDS = Object.freeze(Object.values(ALARMS))  (src/core/model/conditions.js)
 - AMPLIFIER_KINDS = Object.freeze(['simulator', 'serial', 'none'])  (src/app/App.js)
+- AMP_KINDS = Object.freeze(['spe-serial'])  (src/core/config/ConfigStore.js)
 - API_VERSION = 1  (src/server/ApiRoutes.js)
 - ATU_BY_CHAR = Object.freeze({ a: 'on', b: 'bypass', t: 'tunable' })  (src/drivers/spe-expert/status.js)
 - BAND_CODES = Object.freeze(Object.fromEntries(Object.entries(SPE_BAND_METRES).map(([code, ...  (src/drivers/spe-expert/status.js)
@@ -206,12 +229,17 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - PROTOCOL_VERSION = '3.9.9'  (src/endpoints/pgxl/PgxlServer.js)
 - PUBLIC_DIR = path.join(__dirname, '..', '..', 'public')  (src/app/App.js)
 - REMOTE_ON = { line: 'dtr', activeLevel: true, pulseMs: 5 }  (test/spe-driver-power.test.js)
+- RETRY_MS = 5000  (src/app/App.js)
+- SCHEMA_VERSION = 1  (src/core/config/ConfigStore.js)
 - SOURCE = 'http'  (src/server/ApiRoutes.js)
 - SOURCE = 'pgxl'  (src/endpoints/pgxl/PgxlServer.js)
+- SPE_MODELS = Object.freeze(['2K-FA', '1.3K-FA'])  (src/core/config/ConfigStore.js)
 - SSE_HEARTBEAT_MS = 15000  (src/server/ApiRoutes.js)
 - STATUS_LENGTH = 67  (src/drivers/spe-expert/status.js)
 - STATUS_PAYLOAD_BYTES = 67  (src/drivers/spe-expert/frames.js)
 - STATUS_TIMEOUT_MS = 1500  (src/drivers/spe-expert/SpeExpertDriver.js)
+- STEPS = Object.freeze({})  (src/core/config/ConfigStore.js)
+- SUCCESS_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/amp/GroupAmplifierService.js)
 - SYNC_AMP = 0xaa  (src/drivers/spe-expert/frames.js)
 - SYNC_AMP_BYTES = Buffer.from([SYNC_AMP, SYNC_AMP, SYNC_AMP])  (src/drivers/spe-expert/frames.js)
 - SYNC_HOST = 0x55  (src/drivers/spe-expert/frames.js)

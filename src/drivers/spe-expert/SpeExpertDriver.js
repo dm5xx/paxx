@@ -91,11 +91,12 @@ class SpeExpertDriver extends EventEmitter {
     this.onClose = () => this.handleClose();
     this.onError = (e) => this.log(`transport error: ${e && e.message ? e.message : e}`);
   }
-  /** Opens the transport and starts the status poll (about twice per second). */
+  /** Opens the transport and starts the status poll (about twice per second). A failed open keeps the
+   * driver startable (start() can be called again for a retry). */
   async start() {
     if (this.started) return;
-    this.started = true;
     if (typeof this.transport.open === 'function') await this.transport.open();
+    this.started = true;
     this.transport.on('data', this.onData);
     this.transport.on('close', this.onClose);
     this.transport.on('error', this.onError);

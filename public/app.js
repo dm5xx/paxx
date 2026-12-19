@@ -66,8 +66,9 @@ function applySnapshot(payload) {
   const model = payload.state && payload.state.model;
   const next = panelFor(model);
   byId('device-name').textContent = `${next.brand} ${next.model}`;
+  const amp = (payload.amplifiers || []).find((a) => a.id === payload.amplifierId);
   byId('device-sub').textContent = payload.link === 'connected'
-    ? `connected \u00b7 ${payload.amplifierId || 'amplifier'}`
+    ? `connected \u00b7 ${amp ? amp.name : (payload.amplifierId || 'amplifier')}`
     : 'offline';
   if (next.id !== specId) {
     spec = next;
@@ -305,6 +306,171 @@ function runKey(key) {
   const command = typeof key.command === 'function' ? key.command(snapshot.state || {}) : key.command;
   send(command);
 }
+
+// --- settings view --------------------------------------------------------------------------------
+
+let settingsDraft = null; // working copy of the config while the settings tab is open
+let settingsInfo = { editable: false, ports: [], pgxl: null, pgxlError: null };
+
+function showView(name) {
+  const settingsOpen = name === 'settings';
+  byId('view-panel').hidden = settingsOpen;
+  byId('view-settings').hidden = !settingsOpen;
+  byId('tab-panel').classList.toggle('is-active', !settingsOpen);
+  byId('tab-settings').classList.toggle('is-active', settingsOpen);
+  if (settingsOpen) loadSettings();
+}
+
+async function loadSettings() {
+  try {
+    const res = await fetch('/api/v1/config');
+    settingsInfo = await res.json();
+  } catch (e) {
+    byId('settings-msg').textContent = `cannot load settings: ${e.message}`;
+    return;
+  }
+  const fallback = { schemaVersion: 1, amplifiers: [], combined: false, pgxl: { enabled: false, port: 9008, host: '127.0.0.1' } };
+  settingsDraft = JSON.parse(JSON.stringify(settingsInfo.config || fallback));
+  renderSettings();
+}
+
+function renderAmpRow(amp, index) {
+  const row = el('div', 'amp-row');
+  const name = el('input', 'name');
+  name.type = 'text';
+  name.value = amp.name;
+  name.placeholder = 'Name';
+  name.addEventListener('input', () => { amp.name = name.value; });
+  row.append(el('span', 'row-label', 'Name'), name);
+
+  const port = el('select');
+  const paths = [...new Set([...(settingsInfo.ports || []).map((p) => p.path), amp.path].filter(Boolean))];
+  if (paths.length === 0) paths.push('');
+  for (const p of paths) {
+    const option = el('option', null, p || '(choose a port)');
+    option.value = p;
+    if (p === amp.path) option.selected = true;
+    port.append(option);
+  }
+  port.addEventListener('change', () => { amp.path = port.value; });
+  row.append(el('span', 'row-label', 'COM port'), port);
+
+  const model = el('select');
+  for (const m of ['2K-FA', '1.3K-FA']) {
+    const option = el('option', null, m);
+    option.value = m;
+    if (m === amp.model) option.selected = true;
+    model.append(option);
+  }
+  model.addEventListener('change', () => { amp.model = model.value; });
+  row.append(el('span', 'row-label', 'Model'), model);
+
+  const remove = el('button', 'btn danger', 'Remove');
+  remove.type = 'button';
+  remove.addEventListener('click', () => {
+    settingsDraft.amplifiers.splice(index, 1);
+    renderSettings();
+  });
+  row.append(remove);
+  if (!settingsInfo.editable) {
+    name.disabled = true;
+    port.disabled = true;
+    model.disabled = true;
+    remove.disabled = true;
+  }
+  return row;
+}
+
+function renderSettings() {
+  const editable = settingsInfo.editable;
+  byId('settings-meta').textContent = editable ? 'saved in config.json' : 'read-only (test run)';
+  let pgxlText = 'disabled';
+  if (settingsInfo.pgxl) pgxlText = `listening on ${settingsInfo.pgxl.host}:${settingsInfo.pgxl.port}`;
+  else if (settingsInfo.pgxlError) pgxlText = `not running: ${settingsInfo.pgxlError}`;
+  byId('pgxl-status').textContent = pgxlText;
+  const rows = byId('amp-rows');
+  rows.textContent = '';
+  settingsDraft.amplifiers.forEach((amp, index) => rows.append(renderAmpRow(amp, index)));
+  byId('cfg-combined').checked = Boolean(settingsDraft.combined);
+  byId('cfg-pgxl-enabled').checked = Boolean(settingsDraft.pgxl.enabled);
+  byId('cfg-pgxl-port').value = settingsDraft.pgxl.port;
+  byId('cfg-pgxl-host').value = settingsDraft.pgxl.host;
+  for (const id of ['btn-scan', 'btn-add-amp', 'btn-save', 'cfg-combined', 'cfg-pgxl-enabled', 'cfg-pgxl-port', 'cfg-pgxl-host']) {
+    byId(id).disabled = !editable;
+  }
+}
+
+function nextAmpId() {
+  const ids = new Set(settingsDraft.amplifiers.map((a) => a.id));
+  let n = settingsDraft.amplifiers.length + 1;
+  while (ids.has(`spe${n}`)) n += 1;
+  return `spe${n}`;
+}
+
+async function scanPorts() {
+  byId('scan-msg').textContent = 'scanning...';
+  try {
+    const res = await fetch('/api/v1/scan', { method: 'POST' });
+    const found = (await res.json()).found || [];
+    let added = 0;
+    for (const f of found) {
+      if (settingsDraft.amplifiers.some((a) => a.path === f.path)) continue;
+      settingsDraft.amplifiers.push({
+        id: nextAmpId(), name: `SPE ${f.model} (${f.path})`, kind: 'spe-serial', path: f.path, model: f.model,
+      });
+      added += 1;
+    }
+    byId('scan-msg').textContent = found.length === 0
+      ? 'no amplifier found on the serial ports'
+      : `found: ${found.map((f) => `${f.path} (${f.model})`).join(', ')} - ${added} added`;
+    renderSettings();
+  } catch (e) {
+    byId('scan-msg').textContent = `scan failed: ${e.message}`;
+  }
+}
+
+function addAmp() {
+  const used = new Set(settingsDraft.amplifiers.map((a) => a.path));
+  const free = (settingsInfo.ports || []).map((p) => p.path).find((p) => !used.has(p)) || '';
+  settingsDraft.amplifiers.push({
+    id: nextAmpId(), name: `SPE 2K-FA ${settingsDraft.amplifiers.length + 1}`, kind: 'spe-serial', path: free, model: '2K-FA',
+  });
+  renderSettings();
+}
+
+async function saveSettings() {
+  settingsDraft.combined = byId('cfg-combined').checked;
+  settingsDraft.pgxl.enabled = byId('cfg-pgxl-enabled').checked;
+  settingsDraft.pgxl.port = Number(byId('cfg-pgxl-port').value);
+  settingsDraft.pgxl.host = byId('cfg-pgxl-host').value.trim();
+  byId('settings-msg').textContent = 'saving...';
+  try {
+    const res = await fetch('/api/v1/config', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(settingsDraft),
+    });
+    const body = await res.json();
+    if (!res.ok) {
+      byId('settings-msg').textContent = body.issues
+        ? `not saved: ${body.issues.join('; ')}`
+        : `not saved: ${body.error || res.status}`;
+      return;
+    }
+    byId('settings-msg').textContent = 'saved and applied';
+    if (body.state) applySnapshot(body.state);
+    await loadSettings();
+  } catch (e) {
+    byId('settings-msg').textContent = `save failed: ${e.message}`;
+  }
+}
+
+byId('tab-panel').addEventListener('click', () => showView('panel'));
+byId('tab-settings').addEventListener('click', () => showView('settings'));
+byId('btn-scan').addEventListener('click', () => scanPorts());
+byId('btn-add-amp').addEventListener('click', () => addAmp());
+byId('btn-save').addEventListener('click', () => saveSettings());
+
 
 // --- start ----------------------------------------------------------------------------------------
 
