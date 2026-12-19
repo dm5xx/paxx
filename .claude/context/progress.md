@@ -349,3 +349,5 @@ pm run manual (manual project now 9 tests, web-tests/manual.spec.js): panel.png,
   README/manual/architecture updated. Version 0.4.3.
 - 2026-12-19: installer dist/Paxx-Setup-0.4.3.exe (123,607,553 bytes) copied to %USERPROFILE%\\Downloads; E:\\paxx was not mounted at build time (stick not present) - copy E:\\paxx\\Paxx-Setup-0.4.3.exe + latest.yml when it is back.
 
+- 2026-12-19: USB stick back: E:\\paxx\\Paxx-Setup-0.4.3.exe + latest.yml copied and verified (sha512 and size match dist and latest.yml; version 0.4.3). Old 0.4.1/0.4.2 installers still on the stick (not touched).
+
