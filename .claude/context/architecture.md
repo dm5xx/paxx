@@ -306,3 +306,4 @@ however, is the PGXL -> SPE bridge with OpsLog.
   `/data` status vocabulary, `false` vs `OFF` tuner mode, real poll latency at 250 ms; D2XX vs REST not
   investigated (the vendor REST API was chosen).
 - Release procedure (git tag + gh release) when the user asks; code signing / own icon still open.
+- Window look (user decision 2026-12-19): lime title bar (`titleBarOverlay`, injected draggable bar with icon, title, menu button), DC3 dark scrollbar, own taskbar icon (DC3 emblem + white letters; "PX"), `electron/titlebar.js` (same file in SSA2 and dc3-penetration-test), icon source `build/icon.svg` -> `npx electron tools/make-icon.js`.

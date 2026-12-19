@@ -6,6 +6,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { app, BrowserWindow, Menu, dialog, shell } = require('electron');
+const titlebar = require('./titlebar');
 const { createApp } = require('../src/app/App');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -75,12 +76,16 @@ function guard(contents) {
 function openWindow() {
   win = new BrowserWindow({
     width: 1280, height: 860, title: 'Paxx', backgroundColor: '#10141a',
+    icon: path.join(__dirname, '..', 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'), ...titlebar.windowOptions(),
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   guard(win.webContents);
+  titlebar.attach(win, { icon: path.join(__dirname, '..', 'build', 'icon.png'), menu: true });
   win.on('closed', () => { win = null; });
   win.loadURL(`${baseUrl}/`);
 }
+
+if (process.platform === 'win32') app.setAppUserModelId('io.github.dm5xx.paxx');  // taskbar shows the window icon
 
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([

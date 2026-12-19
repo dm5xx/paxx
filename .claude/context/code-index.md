@@ -139,8 +139,11 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### electron/
 
-- main.js (157)
+- main.js (162)
   decl: `logger`, `startServer`, `ownOrigin`, `guard`, `openWindow`, `buildMenu`, `startUpdater`
+- titlebar.js (73)
+  decl: `windowOptions`, `attach`
+  exports: `{ windowOptions, attach, LIME };`
 
 ### public/
 
@@ -158,6 +161,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   exports: `{ parseLcov, evaluate, sourcesOf, GATES, FILE_FLOOR };`
 - gen_context.py (102)
   def: `read_lines`, `scan_js`, `scan_constants`, `main`
+- make-icon.js (49)
+  decl: `render`, `ico`
 - spe-diag.js (73)
   decl: `stamp`, `hex`, `send`, `sleep`
 - spe-live-check.js (96)
@@ -263,9 +268,11 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - FIRST_PGXL_PORT = 9008  (src/core/config/ConfigStore.js)
 - GROUP_ID = 'combined'  (src/app/App.js)
 - GUIDE_CSV = 'C,20K,S,R,x,1,00,1a,0r,L,0000, 0.00, 0.00, 0.0, 0.0,033,000,000,N,N'  (test/spe-status.test.js)
+- HEIGHT = 32  (electron/titlebar.js)
 - HELPER_REL = path.join('resources', 'SerialHelper.exe')  (src/adapters/SerialHelperTransport.js)
 - INTERNAL_ANTENNAS = 4  (src/drivers/rfkit/RfkitSimulator.js)
 - KEY_NAMES = Object.freeze(Object.fromEntries(Object.entries(KEYS).map(([name, code]) => [...  (src/drivers/spe-expert/keys.js)
+- LIME = '#32cd32'  (electron/titlebar.js)
 - MAINS_VOLTS = 230  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - MAX_ANTENNAS = 6  (src/core/model/commands.js)
 - MAX_BODY_BYTES = 64 * 1024  (src/adapters/HttpRestClient.js)
@@ -273,6 +280,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - MAX_EXTERNAL_PORT = 16  (src/drivers/rfkit/RfkitProtocol.js)
 - MAX_INPUTS = 2  (src/core/model/commands.js)
 - MAX_INTERNAL_ANTENNA = 4  (src/drivers/rfkit/RfkitProtocol.js)
+- MENU_URL = '/__titlebar_menu'  (electron/titlebar.js)
 - MIN_EXTERNAL_PORT = 1  (src/drivers/rfkit/RfkitProtocol.js)
 - MIN_INTERNAL_ANTENNA = 1  (src/drivers/rfkit/RfkitProtocol.js)
 - MISS_RETRY_MS = 150  (src/drivers/spe-expert/SpeExpertDriver.js)
@@ -303,6 +311,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - RETRY_MS = 5000  (src/app/App.js)
 - ROTATING_PATHS = Object.freeze(['/operate-mode', '/antennas', '/tuner', '/operational-interfac...  (src/drivers/rfkit/RfkitDriver.js)
 - SCHEMA_VERSION = 2  (src/core/config/ConfigStore.js)
+- SIZES = [16, 24, 32, 48, 64, 128, 256]  (tools/make-icon.js)
 - SOURCE = 'http'  (src/server/ApiRoutes.js)
 - SOURCE = 'pgxl'  (src/endpoints/pgxl/PgxlServer.js)
 - SPE_MODELS = Object.freeze(['2K-FA', '1.3K-FA'])  (src/core/config/ConfigStore.js)
