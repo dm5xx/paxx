@@ -23,19 +23,27 @@ function wiredPortClass(sims) {
       cb(null);
     }
 
-    set(settings, cb) { cb(null); }
+    set(settings, cb) {
+      // DTR/RTS control lines go to the simulator (its remote-on wake-up)
+      if (this.sim && settings) {
+        for (const [line, level] of Object.entries(settings)) this.sim.setLine(line, Boolean(level));
+      }
+      cb(null);
+    }
 
     close(cb) { cb(null); }
   };
 }
 
-const sims = { COM3: new SpeSimulator(), COM4: new SpeSimulator() };
+// SPE one has a remote-on line (DTR, high, 50 ms): ON wakes it after OFF. SPE two has none.
+const sims = { COM3: new SpeSimulator({ remoteOn: { line: 'dtr', activeLevel: true } }), COM4: new SpeSimulator() };
 const rfkit = new RfkitSimulator();
 const store = new MemoryStore({
   'config.json': {
     schemaVersion: 2,
     amplifiers: [
-      { id: 'spe1', name: 'SPE one (COM3)', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: 9008 },
+      { id: 'spe1', name: 'SPE one (COM3)', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: 9008,
+        remoteOn: { line: 'dtr', activeLevel: true, pulseMs: 50 } },
       { id: 'rfkit1', name: 'RF-KIT (rfkit.local)', kind: 'rfkit-rest', host: 'rfkit.local', httpPort: 8080, modifiedServer: false, pgxlPort: 9009 },
       { id: 'spe2', name: 'SPE two (COM4)', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: 9010 },
     ],

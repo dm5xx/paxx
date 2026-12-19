@@ -143,7 +143,8 @@ function spePanel(model) {
           { id: 'display', label: 'DISPLAY', hint: 'Display key', command: { type: 'key.press', key: 'display' }, needs: (c) => hasKey(c, 'display') },
           { id: 'left', label: '\u25c4', hint: 'Menu left', command: { type: 'key.press', key: 'left' }, needs: (c) => hasKey(c, 'left') },
           { id: 'right', label: '\u25ba', hint: 'Menu right', command: { type: 'key.press', key: 'right' }, needs: (c) => hasKey(c, 'right') },
-          { id: 'on', label: 'ON', hint: 'Switch on (remote-on pulse)', command: { type: 'power.on' }, needs: (c) => c.powerOn },
+          // ON also works while the amplifier is off: the remote-on pulse (DTR/RTS line) wakes it
+          { id: 'on', label: 'ON', hint: 'Switch on (remote-on pulse on the control line)', command: { type: 'power.on' }, needs: (c) => c.powerOn, allowOffline: true },
           { id: 'power', label: 'POWER', hint: 'Next power level', command: { type: 'powerlevel.next' }, needs: (c) => c.powerLevels.length > 1 },
           { id: 'cat', label: 'CAT', hint: 'CAT key (shows the CAT setting on the display)', command: { type: 'key.press', key: 'cat' }, needs: (c) => hasKey(c, 'cat') },
           { id: 'set', label: 'SET', hint: 'Menu SET', command: { type: 'key.press', key: 'set' }, needs: (c) => hasKey(c, 'set') },
@@ -272,7 +273,7 @@ const genericPanel = {
         { id: 'power', label: 'POWER', hint: 'Next power level', command: { type: 'powerlevel.next' }, needs: (c) => c.powerLevels.length > 1 },
         { id: 'tune', label: 'TUNE', hint: 'Start tuning (click twice)', command: { type: 'tune.start' }, needs: (c) => c.tune, confirm: true },
         { id: 'reset', label: 'RESET', hint: 'Clear the amplifier error state (click twice)', command: { type: 'error.reset' }, needs: (c) => c.errorReset, confirm: true },
-        { id: 'on', label: 'ON', hint: 'Switch on', command: { type: 'power.on' }, needs: (c) => c.powerOn },
+        { id: 'on', label: 'ON', hint: 'Switch on (remote-on pulse on the control line)', command: { type: 'power.on' }, needs: (c) => c.powerOn, allowOffline: true },
         { id: 'off', label: 'OFF', hint: 'Switch off', command: { type: 'power.off' }, needs: (c) => c.powerOff },
       ],
       leds: [

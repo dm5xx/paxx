@@ -310,7 +310,9 @@ function createApp({
         : (options) => HttpRestClient.request({ host: amp.host, port: amp.httpPort, ...options });
       return new RfkitDriver({ request, host: amp.host, port: amp.httpPort, allowTune: amp.modifiedServer, log });
     }
-    return new SpeExpertDriver({ transport: makeTransport(amp.path), model: amp.model, log });
+    return new SpeExpertDriver({
+      transport: makeTransport(amp.path), model: amp.model, remoteOn: amp.remoteOn || null, log,
+    });
   }
 
   // hooks for the API routes (settings page and the two global switches)

@@ -28,6 +28,10 @@ function wiredPortClass(sims) {
     }
 
     set(settings, cb) {
+      // DTR/RTS control lines go to the simulator (its remote-on wake-up)
+      if (this.sim && settings) {
+        for (const [line, level] of Object.entries(settings)) this.sim.setLine(line, Boolean(level));
+      }
       cb(null);
     }
 
@@ -391,6 +395,59 @@ test('an RF-KIT amplifier from the config (simulated REST device) runs next to S
     assert.equal((await post(info.url, { type: 'powerlevel.set', level: 'MID' }, 'spe1')).phase, 'confirmed');
     assert.equal(sims.COM3.amp.level, 'M');
     assert.equal(sims.COM4.amp.level, 'M');
+  } finally {
+    await app.close();
+  }
+});
+
+test('remote-on from the config: power.on wakes an amplifier that was switched off', async () => {
+  const simA = new SpeSimulator({ remoteOn: { line: 'dtr', activeLevel: true } });
+  const simB = new SpeSimulator();
+  const store = new MemoryStore({
+    'config.json': {
+      schemaVersion: 2,
+      amplifiers: [
+        { id: 'spe1', name: 'One', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: 0,
+          remoteOn: { line: 'dtr', activeLevel: true, pulseMs: 10 } },
+        { id: 'spe2', name: 'Two', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: 0 },
+      ],
+      pgxl: { enabled: false, host: '127.0.0.1' },
+    },
+  });
+  const app = createApp({
+    log: () => {},
+    store,
+    serialPortClass: wiredPortClass({ COM3: simA, COM4: simB }),
+    serialPortLister: async () => [],
+    retryMs: 50,
+  });
+  const info = await app.start({ port: 0 });
+  try {
+    let state = await waitState(info.url, (b) => b.link === 'connected' && b.amplifiers.length === 2
+      && b.amplifiers.every((a) => a.link === 'connected'));
+    // only the amplifier with a remote-on line offers power.on
+    assert.equal(state.amplifiers[0].capabilities.powerOn, true);
+    assert.equal(state.amplifiers[1].capabilities.powerOn, false);
+    // switch it off: the amplifier goes silent
+    const off = await post(info.url, { type: 'power.off' }, 'spe1');
+    assert.equal(off.phase, 'accepted');
+    await new Promise((resolve, reject) => {
+      const start = Date.now();
+      const tick = () => {
+        if (simA.poweredOff) return resolve();
+        if (Date.now() - start > 2000) return reject(new Error('simulator did not power off'));
+        setTimeout(tick, 10);
+      };
+      tick();
+    });
+    // the remote-on pulse wakes it again (the answer may be the early "accepted": the driver waits for a status)
+    const on = await post(info.url, { type: 'power.on' }, 'spe1');
+    assert.ok(['accepted', 'confirmed'].includes(on.phase), `unexpected phase ${on.phase}`);
+    await waitState(info.url, (b) => b.amplifiers[0].link === 'connected' && b.amplifiers[0].state.mode === 'standby');
+    assert.equal(simA.poweredOff, false);
+    // the amplifier without a remote-on line refuses honestly
+    const refused = await post(info.url, { type: 'power.on' }, 'spe2');
+    assert.equal(refused.phase, 'not-supported');
   } finally {
     await app.close();
   }

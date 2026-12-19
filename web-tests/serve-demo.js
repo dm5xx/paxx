@@ -24,7 +24,13 @@ function wiredPortClass(sims) {
       cb(null);
     }
 
-    set(settings, cb) { cb(null); }
+    set(settings, cb) {
+      // DTR/RTS control lines go to the simulator (its remote-on wake-up)
+      if (this.sim && settings) {
+        for (const [line, level] of Object.entries(settings)) this.sim.setLine(line, Boolean(level));
+      }
+      cb(null);
+    }
 
     close(cb) { cb(null); }
   };
@@ -33,7 +39,11 @@ function wiredPortClass(sims) {
 const demo = (process.env.DEMO || '').split(',');
 const pgxlBase = Number(process.env.DEMO_PGXL_BASE || 19008);
 
-const sims = { COM3: new SpeSimulator(), COM4: new SpeSimulator() };
+// SPE 2K-FA on COM3 has a remote-on line (DTR, high) configured: its ON key is usable; the second SPE has none
+const sims = {
+  COM3: new SpeSimulator({ remoteOn: { line: 'dtr', activeLevel: true } }),
+  COM4: new SpeSimulator(),
+};
 const rfkit = new RfkitSimulator();
 if (demo.includes('fault')) rfkit.fault('High SWR');
 if (demo.includes('rf')) {
@@ -46,7 +56,8 @@ const store = new MemoryStore({
   'config.json': {
     schemaVersion: 2,
     amplifiers: [
-      { id: 'spe1', name: 'SPE 2K-FA (COM3)', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: pgxlBase },
+      { id: 'spe1', name: 'SPE 2K-FA (COM3)', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: pgxlBase,
+        remoteOn: { line: 'dtr', activeLevel: true, pulseMs: 500 } },
       { id: 'rfkit1', name: 'RF-KIT (192.168.1.50)', kind: 'rfkit-rest', host: '192.168.1.50', httpPort: 8080, modifiedServer: false, pgxlPort: pgxlBase + 1 },
       { id: 'spe2', name: 'SPE 2K-FA (COM4)', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: pgxlBase + 2 },
     ],

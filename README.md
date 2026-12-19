@@ -177,9 +177,13 @@ cluster *Linear amplifier*.
   and C −/C + adjust the tuner manually. TUNE starts the antenna tuner.
 - **Right keys**: POWER steps the power level. DISPLAY, CAT, ←, → and SET press the amplifier's own keys
   (their effect is on its display only, so Paxx reports them as *accepted* when the amplifier echoes the
-  key). OFF switches the amplifier off; ON needs a remote-on line on the control port, which is not
-  configurable yet — the key stays greyed out and says so. OPERATE toggles standby / operate; the key is
-  amber while the amplifier is in operate.
+  key). OFF switches the amplifier off. **ON** wakes it again: the SPE protocol has **no power-ON command** —
+  the amplifier is switched on by a short pulse on a serial control line (DTR or RTS). Tick **Remote ON** in
+  the amplifier's Settings row and choose line, active level and pulse length; without that setting the key
+  stays greyed out ("not supported by this amplifier"). After OFF the amplifier is silent (the box shows
+  offline and every other key is greyed out) and ON stays usable — the pulse wakes it. The 2K-FA's line and
+  active level are not measured yet: if the pulse does not wake the amplifier, try the other line or level.
+  OPERATE toggles standby / operate; the key is amber while the amplifier is in operate.
 - **LEDs**: ON is lit while the amplifier answers, OP while it is in operate, TX while it transmits.
 - **TUNE needs two clicks**: the first click arms the key (the hint line says so), the second within three
   seconds sends it. TUNE only works while the amplifier is in standby; in operate the command is refused
@@ -289,8 +293,9 @@ demo it is read-only and says so):
   `127.0.0.1:9008 (SPE 2K-FA (COM3)), 127.0.0.1:9009 (SPE 2K-FA (COM4))`, or `127.0.0.1:9008 (combiner)`
   while Combiner mode is on, or `disabled`, or the reason an endpoint could not start.
 - **Amplifiers** — one row per amplifier: **Name**, **Type** and the connection of that type:
-  - *SPE Expert (serial, COM port)*: COM port (dropdown of the ports found on this computer) and model
-    (Expert 2K-FA / 1.3K-FA);
+  - *SPE Expert (serial, COM port)*: COM port (dropdown of the ports found on this computer), model
+    (Expert 2K-FA / 1.3K-FA) and **Remote ON** — tick it to give the amplifier a power-on line: **Line**
+    DTR/RTS, **Active** high/low, **Pulse ms** (10–10000, default 500);
   - *RF-KIT (REST API, network)*: **Host** (IP address or host name), **HTTP port** (default 8080) and the
     checkbox **modified REST server (TUNE)**;
   - and its **PGXL port** (0 = any free port; non-zero ports must be different from each other).
@@ -321,7 +326,8 @@ next ports after it, `combined` is dropped).
 {
   "schemaVersion": 2,
   "amplifiers": [
-    { "id": "spe1", "name": "SPE 2K-FA (COM3)", "kind": "spe-serial", "path": "COM3", "model": "2K-FA", "pgxlPort": 9008 },
+    { "id": "spe1", "name": "SPE 2K-FA (COM3)", "kind": "spe-serial", "path": "COM3", "model": "2K-FA", "pgxlPort": 9008,
+      "remoteOn": { "line": "dtr", "activeLevel": true, "pulseMs": 500 } },
     { "id": "rfkit1", "name": "RF-KIT (192.168.1.50)", "kind": "rfkit-rest",
       "host": "192.168.1.50", "httpPort": 8080, "modifiedServer": false, "pgxlPort": 9009 }
   ],
@@ -334,7 +340,7 @@ next ports after it, `combined` is dropped).
 |---|---|
 | `amplifiers[].id` | unique id; used by the HTTP API (`?amplifier=<id>`) and the PGXL endpoint targets |
 | `amplifiers[].name` | display name (Conditions, Activity, Settings) |
-| `amplifiers[].kind` | `spe-serial` (fields `path`, `model` ∈ `2K-FA`, `1.3K-FA`) or `rfkit-rest` (fields `host`, `httpPort` 1–65535, `modifiedServer` true/false) |
+| `amplifiers[].kind` | `spe-serial` (fields `path`, `model` ∈ `2K-FA`, `1.3K-FA`, optional `remoteOn`: `{ line: "dtr" \| "rts", activeLevel: true \| false, pulseMs: 10–10000 }` or `null` = no ON key; SPE only) or `rfkit-rest` (fields `host`, `httpPort` 1–65535, `modifiedServer` true/false) |
 | `amplifiers[].pgxlPort` | TCP port of this amplifier's PGXL endpoint; 0 = any free port; non-zero ports must be unique |
 | `combiner` | Combiner mode on/off (the switch in Global settings writes it at once) |
 | `pgxl.enabled` | PGXL endpoints on/off |
@@ -393,6 +399,7 @@ default target = the first amplifier; in Combiner mode the synced commands reach
 | Command | Fields | Notes |
 |---|---|---|
 | `operate.set` | `operate: true \| false` | standby / operate, read back |
+| `power.off` / `power.on` | — | SPE: off key; on = remote-on pulse (`remoteOn` in the config), confirmed when a status answers again |
 | `band.set` | `metres`: 160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4 | SPE; see the band note above |
 | `band.step` | `direction: "up" \| "down"` | SPE |
 | `antenna.set` | `antenna: 1..6` | SPE 1–6, RF-KIT 1–4 |
@@ -404,7 +411,6 @@ default target = the first amplifier; in Combiner mode the synced commands reach
 | `tune.start` | — | SPE (standby only); RF-KIT only with `modifiedServer` |
 | `tuner.step` | `part: "l" \| "c"`, `direction: "up" \| "down"` | SPE manual tuner |
 | `key.press` | `key: "display" \| "cat" \| "left" \| "right" \| "set"` | SPE panel keys |
-| `power.off` / `power.on` | — | SPE (`power.on` needs a remote-on line) |
 | `backlight.set` | `on: true \| false` | SPE |
 | `error.reset` | — | RF-KIT (clears the error state) |
 
@@ -474,8 +480,8 @@ npm run context     # regenerate .claude/context/code-index.md pick up new files
 npm run dist        # electron-builder NSIS installer → dist/Paxx-Setup-<version>.exe (+ latest.yml)
 ```
 
-There is no CI — every check runs locally before a push. 176 node tests and 23 Playwright tests (single
-amplifier 9, three amplifiers 5, screenshots 9) are green, with coverage gates per layer (core ≥ 90 % lines,
+There is no CI — every check runs locally before a push. 178 node tests and 24 Playwright tests (single
+amplifier 9, three amplifiers 6, screenshots 9) are green, with coverage gates per layer (core ≥ 90 % lines,
 drivers ≥ 90 %, endpoints ≥ 85 %, adapters / server / app ≥ 80 %, every file ≥ 60 %) and a file that no
 test loads fails the gate.
 
@@ -564,8 +570,15 @@ five seconds.
 frequency counter); the keys are acknowledged but the band stays. Paxx reports that honestly.
 
 **SPE Expert: TUNE is refused.** The amplifier only tunes in standby ("TUNE needs the amplifier in
-STANDBY"), and TUNE needs two clicks in Paxx (the first arms the key). ON is greyed out while no remote-on
-line is configured.
+STANDBY"), and TUNE needs two clicks in Paxx (the first arms the key).
+
+**SPE Expert: OFF switched it off, ON is greyed out or does nothing.** The protocol has no power-ON
+command; ON sends a remote-on pulse on a serial control line. Greyed out means no remote-on line is
+configured: tick **Remote ON** in the amplifier's Settings row (Line DTR/RTS, Active high/low, Pulse ms)
+and Save & apply. If the pulse does not wake the amplifier, the activity says "no answer after the
+remote-on pulse" (unknown outcome) — the 2K-FA's line and active level are not measured yet, so try the
+other line or the other level. While the amplifier is off its box shows offline and only ON stays usable.
+An amplifier without a remote-on line answers `not-supported` (HTTP API) / keeps ON greyed out (UI).
 
 **RF-KIT does not connect.** Open `http://<address>:<port>/info` in a browser on the same network — it must
 answer a short JSON document; otherwise check address, HTTP port (default 8080) and the firewall. Paxx
@@ -601,8 +614,9 @@ names every issue). Deleting `config.json` gives a fresh first-start scan.
   is exercised against the simulator in the tests, **not yet on real RF-KIT hardware**. Open details from
   that design note: the unit strings the amplifier actually sends, the vocabulary of the `/data` status
   text, `false` vs `OFF` as tuner mode, real poll latency at 250 ms.
-- The SPE remote-on line (`power.on`) is implemented in the driver but not configurable in the settings
-  yet — the ON key is greyed out.
+- The SPE remote-on line (DTR/RTS, active level) that wakes a 2K-FA from OFF is configurable per
+  amplifier, but the correct line and level of the real amplifier have not been measured yet (default:
+  DTR, high, 500 ms). If the pulse does not wake it, try the other line or level.
 - The HTTP API is unauthenticated and bound to `127.0.0.1` by default; put it behind a firewall / reverse
   proxy if you expose it to a network.
 - Installers are built for Windows (x64) only. The code itself is plain Node.js and could run elsewhere.

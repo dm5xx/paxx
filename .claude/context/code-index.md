@@ -25,7 +25,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/app/
 
-- App.js (410)
+- App.js (412)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -63,8 +63,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/core/config/
 
-- ConfigStore.js (182)
-  decl: `emptyConfig`, `migrate`, `normalizeAmplifier`, `normalizeConfig`, `ConfigStore`
+- ConfigStore.js (208)
+  decl: `emptyConfig`, `migrate`, `normalizeRemoteOn`, `normalizeAmplifier`, `normalizeConfig`, `ConfigStore`
   exports: `{`
 
 ### src/core/model/
@@ -144,10 +144,10 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### public/
 
-- app.js (814)
+- app.js (862)
   decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `ampById`, `applySnapshot`, `updateHeader`, `updateAutoOperate`, `toggleAutoOperate`, `updateCombiner`, `toggleCombiner`, `updateConditions`, `createBox`, `buildMeters`, `updateBox`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `updateMeters`, `setHint`, `armKey`, `clearPendingConfirm`, `onKey`, `runKey`, `addActivityEntry`, `renderActivity`, `send`, `showView`, `loadSettings`, `convertAmp`, `renderAmpRow`, `endpointTargetName`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
 - index.html (111)
-- panel.js (298)
+- panel.js (299)
   decl: `num`, `hasKey`, `spePanel`, `rfkitPanel`
 - style.css (267)
 
@@ -174,7 +174,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `makeService`
 - api.test.js (271)
   decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
-- app-config.test.js (458)
+- app-config.test.js (515)
   decl: `wiredPortClass`, `freePort`, `post`, `putCombiner`
 - auto-operate.test.js (95)
   decl: `sleep`, `makeRig`, `state`
@@ -183,7 +183,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - capabilities-state.test.js (67)
 - combiner-sync.test.js (189)
   decl: `makeRig`, `types`
-- config.test.js (140)
+- config.test.js (177)
 - early-reply.test.js (83)
   decl: `sleep`, `makeGate`
 - fake-driver.js (51)
@@ -248,6 +248,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - DAY_MS = 24 * 60 * 60 * 1000  (electron/main.js)
 - DEFAULT_HOLD_MS = 2000  (src/core/automation/AutoOperate.js)
 - DEFAULT_HTTP_PORT = 8080  (src/drivers/rfkit/RfkitProtocol.js)
+- DEFAULT_REMOTE_ON_PULSE_MS = 500  (src/core/config/ConfigStore.js)
 - DEFAULT_RFKIT_HTTP_PORT = 8080  (src/core/config/ConfigStore.js)
 - DEFAULT_THRESHOLD_WATTS = 1  (src/core/automation/AutoOperate.js)
 - DEFAULT_TIMEOUT_MS = 4000  (src/adapters/HttpRestClient.js)

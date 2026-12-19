@@ -210,7 +210,9 @@ the frames came in 2 Read chunks, complete until a device error).
 ## Configuration and multi-amplifier setup (no env vars needed)
 
 - `src/core/config/ConfigStore.js` (schemaVersion **2**, 2026-12-19): `{ amplifiers: [{id, name, kind,
-  ...kind fields, pgxlPort}], pgxl: {enabled, host} }`; kinds `spe-serial` (`path`, `model`) and `rfkit-rest`
+  ...kind fields, pgxlPort}], pgxl: {enabled, host} }`; kinds `spe-serial` (`path`, `model`, optional
+  `remoteOn: { line: 'dtr'|'rts', activeLevel, pulseMs 10..10000 (default 500) } | null` - the remote-on
+  pulse that wakes an SPE from OFF, passed to SpeExpertDriver by `App.createDriver`) and `rfkit-rest`
   (`host`, `httpPort` (8080), `modifiedServer`); `pgxlPort` per amplifier (0 = any free port, non-zero ports
   must be unique); `combiner` (the Combiner mode switch, saved: on again after a restart, user decision
   2026-12-19) and no global `pgxl.port` (one PGXL port per amplifier: 9008, 9009, ...). `STEPS[1]` migrates
@@ -279,7 +281,9 @@ the frames came in 2 Read chunks, complete until a device error).
   hint line, its own meters incl. LOW/MID/HIGH); the **Global settings** card (Auto operate, Combiner mode)
   replaced the Meters card; Conditions = one line per amplifier; Activity entries prefixed with the
   amplifier name; settings tab: amp rows with type select (SPE serial / RF-KIT network), kind-specific
-  fields, PGXL port per amplifier, PGXL enabled/host, no combined checkbox.
+  fields (SPE: also Remote ON / line / active level / pulse ms), PGXL port per amplifier, PGXL enabled/host,
+  no combined checkbox. Keys are greyed out while the box is offline - except keys with `allowOffline`
+  (the ON key: `power.on` sends the remote-on pulse and wakes the amplifier after OFF).
 
 ## Rule for the future SPE-facing endpoint (user decision 2026-12-19)
 

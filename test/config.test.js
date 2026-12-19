@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {
   ConfigStore, SCHEMA_VERSION, emptyConfig, migrate, normalizeConfig, FIRST_PGXL_PORT, DEFAULT_RFKIT_HTTP_PORT,
+  DEFAULT_REMOTE_ON_PULSE_MS,
 } = require('../src/core/config/ConfigStore');
 const { JsonFileStore, MemoryStore } = require('../src/adapters/JsonFileStore');
 
@@ -83,6 +84,42 @@ test('normalizeConfig fills defaults for SPE and RF-KIT amplifiers and reports e
   });
   assert.equal(any.ok, true);
   assert.deepEqual(any.config.amplifiers.map((a) => a.pgxlPort), [0, 0]);
+});
+
+test('SPE remote-on pulse: off by default, validated, pulseMs defaults to 500 ms', () => {
+  const off = normalizeConfig({ amplifiers: [{ id: 'a', kind: 'spe-serial', path: 'COM3', model: '2K-FA' }] });
+  assert.equal(off.ok, true);
+  assert.equal(off.config.amplifiers[0].remoteOn, null);
+  const defaults = normalizeConfig({
+    amplifiers: [{ id: 'a', kind: 'spe-serial', path: 'COM3', model: '2K-FA', remoteOn: { line: 'RTS', activeLevel: false } }],
+  });
+  assert.equal(defaults.ok, true);
+  assert.deepEqual(defaults.config.amplifiers[0].remoteOn, {
+    line: 'rts', activeLevel: false, pulseMs: DEFAULT_REMOTE_ON_PULSE_MS,
+  });
+  const full = normalizeConfig({
+    amplifiers: [{ id: 'a', kind: 'spe-serial', path: 'COM3', model: '2K-FA', remoteOn: { line: 'dtr', activeLevel: true, pulseMs: 250 } }],
+  });
+  assert.deepEqual(full.config.amplifiers[0].remoteOn, { line: 'dtr', activeLevel: true, pulseMs: 250 });
+  const bad = normalizeConfig({
+    amplifiers: [
+      { id: 'a', kind: 'spe-serial', path: 'COM3', model: '2K-FA', remoteOn: 'dtr' },
+      { id: 'b', kind: 'spe-serial', path: 'COM4', model: '2K-FA', remoteOn: { line: 'cts', activeLevel: 'yes', pulseMs: 5 } },
+    ],
+  });
+  assert.equal(bad.ok, false);
+  const joined = bad.errors.join('\n');
+  assert.match(joined, /remoteOn must be an object/);
+  assert.match(joined, /remoteOn\.line must be dtr or rts/);
+  assert.match(joined, /remoteOn\.activeLevel must be true or false/);
+  assert.match(joined, /remoteOn\.pulseMs must be 10\.\.10000/);
+  // a v1 config has no remoteOn: after the migration it is off (null)
+  const migrated = normalizeConfig(migrate({
+    schemaVersion: 1,
+    amplifiers: [{ id: 'a', kind: 'spe-serial', path: 'COM3', model: '2K-FA' }],
+    pgxl: {},
+  }));
+  assert.equal(migrated.config.amplifiers[0].remoteOn, null);
 });
 
 test('migrate refuses a newer schema, needs schemaVersion and turns a v1 config into v2', () => {

@@ -431,10 +431,13 @@ function updatePanel(box) {
   }
   for (const { button, key } of box.keyEls.values()) {
     const available = Boolean(caps) && !key.disabled && (key.needs ? key.needs(caps) : true);
-    button.disabled = !available || !online;
+    // a key that also works while the amplifier is off (power.on: the remote-on pulse wakes it)
+    const worksOffline = Boolean(key.allowOffline);
+    button.disabled = !available || (!online && !worksOffline);
     let hint = key.hint;
     if (key.disabled) hint = key.hint;
     else if (!available) hint = `${key.hint} (not supported by this amplifier)`;
+    else if (!online && worksOffline) hint = `${key.hint} (amplifier offline - the pulse wakes it)`;
     else if (!online) hint = `${key.hint} (amplifier offline)`;
     button.title = hint;
     button.classList.toggle('is-active', Boolean(key.active && state && key.active(state)));
@@ -486,7 +489,7 @@ function clearPendingConfirm() {
 
 function onKey(box, key) {
   const amp = box.snapshot;
-  if (!amp || amp.link !== 'connected') return;
+  if (!amp || (amp.link !== 'connected' && !key.allowOffline)) return;
   const caps = amp.capabilities;
   if (key.disabled || !caps || (key.needs && !key.needs(caps))) return;
   if (key.confirm) {
@@ -606,7 +609,7 @@ function convertAmp(amp, kind) {
   if (kind === 'rfkit-rest') {
     return { ...base, kind, host: amp.host || '', httpPort: amp.httpPort || 8080, modifiedServer: Boolean(amp.modifiedServer) };
   }
-  return { ...base, kind: 'spe-serial', path: amp.path || '', model: amp.model || '2K-FA' };
+  return { ...base, kind: 'spe-serial', path: amp.path || '', model: amp.model || '2K-FA', remoteOn: amp.remoteOn || null };
 }
 
 function renderAmpRow(amp, index) {
@@ -678,6 +681,51 @@ function renderAmpRow(amp, index) {
     }
     model.addEventListener('change', () => { amp.model = model.value; });
     row.append(el('span', 'row-label', 'Model'), model);
+
+    // Remote ON: the SPE protocol has no power-ON command; the amplifier is woken by a pulse on a serial
+    // control line (DTR or RTS). Line and active level are not measured on a 2K-FA yet - try the other one.
+    const remote = el('input', 'remote-on');
+    remote.type = 'checkbox';
+    remote.checked = Boolean(amp.remoteOn);
+    remote.addEventListener('change', () => {
+      amp.remoteOn = remote.checked ? { line: 'dtr', activeLevel: true, pulseMs: 500 } : null;
+      renderSettings();
+    });
+    const remoteLabel = el('label', 'check');
+    remoteLabel.title = 'Switch on through a control line (DTR/RTS pulse). Line and level are not measured on a '
+      + '2K-FA yet: if the pulse does not wake the amplifier, try the other line or level.';
+    remoteLabel.append(remote, el('span', null, 'Remote ON'));
+    row.append(remoteLabel);
+    if (amp.remoteOn) {
+      const line = el('select', 'remote-line');
+      for (const value of ['dtr', 'rts']) {
+        const option = el('option', null, value.toUpperCase());
+        option.value = value;
+        if (value === (amp.remoteOn.line || 'dtr')) option.selected = true;
+        line.append(option);
+      }
+      line.addEventListener('change', () => { amp.remoteOn.line = line.value; });
+      row.append(el('span', 'row-label', 'Line'), line);
+
+      const level = el('select', 'remote-level');
+      for (const [value, label] of [['high', 'high'], ['low', 'low']]) {
+        const option = el('option', null, label);
+        option.value = value;
+        if ((value === 'high') === Boolean(amp.remoteOn.activeLevel)) option.selected = true;
+        level.append(option);
+      }
+      level.addEventListener('change', () => { amp.remoteOn.activeLevel = level.value === 'high'; });
+      row.append(el('span', 'row-label', 'Active'), level);
+
+      const pulse = el('input', 'remote-pulse');
+      pulse.type = 'number';
+      pulse.min = 10;
+      pulse.max = 10000;
+      pulse.step = 10;
+      pulse.value = amp.remoteOn.pulseMs;
+      pulse.addEventListener('input', () => { amp.remoteOn.pulseMs = Number(pulse.value); });
+      row.append(el('span', 'row-label', 'Pulse ms'), pulse);
+    }
   }
 
   const pgxlPort = el('input', 'pgxl-port');

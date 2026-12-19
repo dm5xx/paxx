@@ -122,6 +122,13 @@ test('the Settings tab lists the three amplifiers with type and their own PGXL p
   await expect(page.locator('.amp-row')).toHaveCount(3);
   await expect(page.locator('.amp-row').nth(0).locator('[data-role="kind"]')).toHaveValue('spe-serial');
   await expect(page.locator('.amp-row').nth(0).locator('input.pgxl-port')).toHaveValue('9008');
+  // SPE one has a remote-on line configured (checkbox + line/level/pulse), SPE two has none
+  await expect(page.locator('.amp-row').nth(0).locator('input.remote-on')).toBeChecked();
+  await expect(page.locator('.amp-row').nth(0).locator('select.remote-line')).toHaveValue('dtr');
+  await expect(page.locator('.amp-row').nth(0).locator('select.remote-level')).toHaveValue('high');
+  await expect(page.locator('.amp-row').nth(0).locator('input.remote-pulse')).toHaveValue('50');
+  await expect(page.locator('.amp-row').nth(2).locator('input.remote-on')).not.toBeChecked();
+  await expect(page.locator('.amp-row').nth(2).locator('select.remote-line')).toHaveCount(0);
   await expect(page.locator('.amp-row').nth(1).locator('[data-role="kind"]')).toHaveValue('rfkit-rest');
   await expect(page.locator('.amp-row').nth(1).locator('input.host')).toHaveValue('rfkit.local');
   await expect(page.locator('.amp-row').nth(1).locator('input.http-port')).toHaveValue('8080');
@@ -130,4 +137,25 @@ test('the Settings tab lists the three amplifiers with type and their own PGXL p
   await page.click('#tab-panel');
   await expect(page.locator('#view-panel')).toBeVisible();
   await expect(box(page, 'spe1').locator('.lcd-mode-text')).toHaveText('Operate');
+});
+
+test('remote-on: the ON key stays usable while the amplifier is off and wakes it again', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#live')).toHaveText('live');
+  // only the amplifier with a remote-on line offers ON
+  await expect(box(page, 'spe1').locator('[data-key="on"]')).toBeEnabled();
+  await expect(box(page, 'spe2').locator('[data-key="on"]')).toBeDisabled();
+  // switch SPE one off: the amplifier goes silent and its box shows offline
+  await box(page, 'spe1').locator('[data-key="off"]').click();
+  await expect(page.locator('#conditions .cond-row').nth(0)).toHaveClass(/is-offline/);
+  // while offline, every other key is greyed out - ON stays usable (the pulse wakes the amplifier)
+  await expect(box(page, 'spe1').locator('[data-key="operate"]')).toBeDisabled();
+  await expect(box(page, 'spe1').locator('[data-key="on"]')).toBeEnabled();
+  await expect(box(page, 'spe1').locator('[data-key="on"]')).toHaveAttribute('title', /pulse wakes it/);
+  await box(page, 'spe1').locator('[data-key="on"]').click();
+  await expect(page.locator('#conditions .cond-row').nth(0)).not.toHaveClass(/is-offline/);
+  await expect(box(page, 'spe1').locator('[data-key="operate"]')).toBeEnabled();
+  let row = page.locator('#activity .activity-row').first();
+  await expect(row).toContainText('SPE one (COM3) \u00b7 Switch on');
+  await expect(row.locator('.chip')).toHaveText('confirmed');
 });

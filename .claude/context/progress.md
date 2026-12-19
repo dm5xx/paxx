@@ -312,3 +312,17 @@ pm test 176/176 green (one flaky spe-driver timing failure in a parallel run, st
 - 2026-12-19: 12 screenshots for README and docs/manual/index.md, all scripted by 
 pm run manual (manual project now 9 tests, web-tests/manual.spec.js): panel.png, panel-3-amplifiers.png, spe-panel.png, rfkit-panel.png, rfkit-panel-fault.png, settings-tab.png, settings-tab-combiner.png, activity.png, combiner-mode-on.png, global-settings.png, auto-operate-armed.png, conditions-fault.png. New demo server web-tests/serve-demo.js (ports 3104 clean, 3105 DEMO=fault,rf; own PGXL ports 19008-19010 / 19018-19020): sets the RF-KIT fault text and 60 W forward in standby on the first SPE for the fault and Auto-operate-armed pictures. README + manual embed the images; stale duplicate Meters section in docs/manual/index.md removed. Playwright total 23/23 green.
 
+- 2026-12-19: user asked why an amplifier switched off cannot be switched on again via UI. Cause: SPE has no power-ON command (only 0x0A SWITCH OFF); ON is a remote-on pulse on DTR/RTS, the driver already had it (remoteOn {line, activeLevel, pulseMs}) but config/Settings had no field -> powerOn capability false -> ON greyed out; and the UI disabled every key of an offline box, so ON would have been dead after OFF too. Fix: config field amplifiers[].remoteOn for spe-serial (normalizeRemoteOn; line dtr|rts, activeLevel boolean, pulseMs 10..10000 default 500, null = off; schema stays v2); App.createDriver passes it to SpeExpertDriver; panel ON key has allowOffline (app.js keeps it enabled while offline, onKey allows it, hint 'pulse wakes it'); Settings SPE row: Remote ON checkbox + Line + Active + Pulse ms; demo/multi test servers wire FakeSerialPort.set to the simulator's setLine (spe1 has remoteOn there). Tests: config remote-on validation, app-config power.off -> power.on wake-up (178 node tests green, gates ok), ui-multi test 6 (ON enabled only where configured, stays usable offline, wakes the amp, activity 'Switch on' confirmed; 24 Playwright green); screenshots regenerated (ON active in spe-panel.png, Remote ON fields in settings-tab.png); README/manual/architecture updated; version 0.4.2.
+- 2026-12-19: user asked why an amplifier switched off cannot be switched on again via the UI. Cause: the
+  SPE protocol has no power-ON command (only 0x0A SWITCH OFF); ON is a remote-on pulse on DTR/RTS. The
+  driver already had it (remoteOn {line, activeLevel, pulseMs}) but config/Settings had no field ->
+  powerOn capability false -> ON greyed out; and the UI disabled every key of an offline box, so ON would
+  have been dead after OFF too. Fix: config field amplifiers[].remoteOn for spe-serial (normalizeRemoteOn;
+  line dtr|rts, activeLevel boolean, pulseMs 10..10000 default 500, null = off; schema stays v2);
+  App.createDriver passes it to SpeExpertDriver; panel ON key has allowOffline (app.js keeps it enabled
+  while offline, onKey allows it, hint "pulse wakes it"); Settings SPE row: Remote ON checkbox + Line +
+  Active + Pulse ms; demo/multi test servers wire FakeSerialPort.set to the simulator setLine (spe1 has
+  remoteOn). Tests: config remote-on validation, app-config power.off -> power.on wake-up (178 node tests
+  green, gates ok), ui-multi test 6 (ON enabled only where configured, stays usable offline, wakes the
+  amplifier, activity "Switch on" confirmed; 24 Playwright green); screenshots regenerated (ON active in
+  spe-panel.png, Remote ON fields in settings-tab.png); README/manual/architecture updated; version 0.4.2.
