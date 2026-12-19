@@ -328,3 +328,5 @@ pm run manual (manual project now 9 tests, web-tests/manual.spec.js): panel.png,
   spe-panel.png, Remote ON fields in settings-tab.png); README/manual/architecture updated; version 0.4.2.
 - 2026-12-19: installer dist/Paxx-Setup-0.4.2.exe (123,615,128 bytes; includes docs/manual/img screenshots via build files) copied to %USERPROFILE%\\Downloads; E:\\paxx was not mounted at that moment (drive E: not found) - copy E:\\paxx\\Paxx-Setup-0.4.2.exe + latest.yml when it is back.
 
+- 2026-12-19: USB stick back: E:\\paxx\\Paxx-Setup-0.4.2.exe + latest.yml copied from dist and verified (sha512 and size match dist and latest.yml; version 0.4.2). Paxx-Setup-0.4.1.exe is still on the stick (left in place).
+
