@@ -361,3 +361,5 @@ pm run manual (manual project now 9 tests, web-tests/manual.spec.js): panel.png,
   auto-operate, combiner, config GET/PUT, scan); README got a Table of contents, a Combiner 'power on/off
   together' bullet and a new section 'Everything the UI does is in the API' (mapping table), test counts
   updated (182 node, 24 Playwright); screenshots regenerated (12 files). Version 0.4.4.
+- 2026-12-19: installer dist/Paxx-Setup-0.4.4.exe (123,609,001 bytes) copied to %USERPROFILE%\\Downloads; E:\\paxx was not mounted at build time (stick pulled) - copy E:\\paxx\\Paxx-Setup-0.4.4.exe + latest.yml when it is back.
+
