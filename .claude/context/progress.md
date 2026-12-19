@@ -292,3 +292,6 @@
   9 + 5 Playwright UI tests (new project `multi` with web-tests/serve-multi.js: 2 SPE + 1 RF-KIT), manual
   + screenshot panel-3-amplifiers.png. Own choice (revert on request): with combiner mode on the single
   PGXL endpoint uses the FIRST amplifier's pgxlPort; combiner mode is runtime-only (like auto operate).
+- 2026-12-19: version 0.4.0; 
+pm test 174/174 green (coverage gates ok, code-index ok), Playwright 16/16 green (ui 9, multi 5, manual 2); installer built (dist/Paxx-Setup-0.4.0.exe, 123,154,736 bytes) and copied to E:\\paxx (with latest.yml) and %USERPROFILE%\\Downloads.
+
