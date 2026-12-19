@@ -7,9 +7,10 @@ Plan and decisions: `progress.md` (binding, user decisions 2026-12-19). This fil
 ```
 public/ (panel UI)  <-REST /api/v1 + SSE->  src/server (HttpServer, Router, ApiRoutes, LiveHub)
 src/app/App.js      composition root - the only place with `new Adapter`
-src/core/           pure logic, no I/O: model/ (AmplifierState, Capabilities, GenericCommand, CommandResult),
-                    amp/ (AmplifierService: state cache, command queue, poll scheduling, link state),
-                    bridge/ (BridgeRouter: sources -> amplifier targets, capability check), ports.js
+src/core/           pure logic, no I/O: model/ (outcomes.js phases, commands.js parseCommand + generic vocabulary,
+                    capabilities.js supports, state.js AmplifierState/MODE/LINK, conditions.js warning/alarm ids),
+                    amp/ (AmplifierService: state cache, command queue, link state, driver event wiring),
+                    bridge/ (BridgeRouter: sources -> amplifier targets, capability check)
 src/drivers/        amplifier protocols behind the IAmplifierDriver port: spe-expert/ (frame codec, status CSV
                     parser, key sequencer, driver, remote-on), later om-power/, power-genius/
 src/endpoints/      exposed protocols behind their own ports: pgxl/ (TCP 9008 server, command map, status
@@ -48,9 +49,21 @@ electron/main.js    Electron shell: starts the server in the main process, windo
 
 - `config.json` with `schemaVersion` + migration steps (added in phase 4; newer schema than the software = refuse).
 
-## What exists (phase 1)
+## Driver port (what a driver must offer)
+
+Defined in `src/core/amp/AmplifierService.js` (JSDoc): `{ id, capabilities, on('state'|'link', listener),
+execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already validated (`parseCommand`).
+`test/fake-driver.js` is the reference test double; `SPE_2K_FA_CAPABILITIES` there lists what the 2K-FA can do
+(no 4 m, no power.on yet - the protocol has no ON command).
+
+## What exists (phase 2)
 
 - `src/server`: HttpServer (API + static files from `public/`), Router, ApiRoutes with only `/api/v1/health`.
+- `src/core/model`: outcome phases (accepted/confirmed/unknown/failed/not-supported), generic command vocabulary
+  (operate.set, band.set, band.step, antenna.set/next, input.set/next, powerlevel.set/next, tune.start,
+  power.off/on, backlight.set), capabilities check, generic state shape, neutral warning/alarm ids.
+- `src/core/amp/AmplifierService.js`: state + link + serialised command queue, NOT_SUPPORTED before the driver,
+  driver exceptions -> FAILED.
+- `src/core/bridge/BridgeRouter.js`: amplifiers by id, default target, per-source bindings, send(), snapshots.
 - `src/app/App.js`: createApp -> start/close. `src/index.js` standalone entry, `electron/main.js` shell.
-- Tests: `test/health.test.js`, `test/http-server.test.js`; coverage gate `tools/coverage-gate.js`;
-  code index `tools/gen_context.py`.
+- Tests: harness/model/service/router tests; coverage gate `tools/coverage-gate.js`; code index `tools/gen_context.py`.

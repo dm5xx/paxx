@@ -5,8 +5,8 @@
 | Phase | Content | State |
 |---|---|---|
 | 0 | Knowledge: SPE Programmer's Guide + PGXL API doc in `~/knowledge` (`proto/spe-expert.md`, `proto/powergenius-xl.md`, commit 6d642c1, pushed). OpsLog capture: the user records a session on the other PC and provides the log | done except capture |
-| 1 | Repo scaffold: git, package.json, CLAUDE.md, context, stack node-tool, tests green, coverage gate, gen_context, `gh repo create dm5xx/paxx --public` | this phase |
-| 2 | Core: model, capabilities, generic commands, outcomes, AmplifierService, BridgeRouter, ports + tests | next |
+| 1 | Repo scaffold: git, package.json, CLAUDE.md, context, stack node-tool, tests green, coverage gate, gen_context, `gh repo create dm5xx/paxx --public` | done (public repo live) |
+| 2 | Core: model, capabilities, generic commands, outcomes, AmplifierService, BridgeRouter + tests | done |
 | 3 | SPE Expert driver: frame codec, status CSV parser, key table, key sequencer (absolute -> relative keys with read-back), link state machine, simulated SPE amplifier, remote-on (DTR/RTS, line/polarity to measure) | open |
 | 4 | Local server, HTTP API (/api/v1/state, /commands, SSE), config with schemaVersion + migrations, front-panel UI (English), Electron shell, Playwright tests, manual chapter + scripted screenshots | open |
 | 5 | PGXL LAN emulation: TCP 9008 (banner, C/R/S), command map, status formatter with units, reply policy table, OpsLog replay fixtures, node-red as second client | open |
@@ -44,4 +44,7 @@
 
 ## Log
 
-- 2026-12-19: phase 0 (knowledge entries, commit 6d642c1), phase 1 scaffold.
+- 2026-12-19: phase 0 (knowledge entries, commit 6d642c1), phase 1 scaffold (repo public, 12 tests),
+  phase 2 core (model/commands/capabilities/state/conditions, AmplifierService, BridgeRouter, 31 tests, 100 % lines).
+  Band code mapping (00=160m .. 11=4m) added to the knowledge entry from FtlC-ian/expert-amp-server (MIT, observed).
+  Next: phase 3 SPE Expert driver - frame codec, status CSV parser, key table, key sequencer, simulated amplifier.

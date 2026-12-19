@@ -1,0 +1,73 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { BridgeRouter } = require('../src/core/bridge/BridgeRouter');
+const { AmplifierService } = require('../src/core/amp/AmplifierService');
+const { OUTCOME } = require('../src/core/model/outcomes');
+const { FakeDriver } = require('./fake-driver');
+
+function makeAmp(id, options = {}) {
+  const driver = new FakeDriver(options.driver);
+  const service = new AmplifierService({ id, driver, log: () => {} });
+  return { driver, service };
+}
+
+test('the first amplifier becomes the default target and send() reaches it', async () => {
+  const router = new BridgeRouter({ log: () => {} });
+  const a = makeAmp('spe');
+  router.addAmplifier(a.service);
+  assert.equal(router.targetFor('http'), 'spe');
+  const res = await router.send('http', { type: 'operate.set', operate: true });
+  assert.equal(res.phase, OUTCOME.CONFIRMED);
+  assert.deepEqual(a.driver.executed, [{ type: 'operate.set', operate: true }]);
+});
+
+test('isDefault moves the default; a second amplifier is reachable through a binding', async () => {
+  const router = new BridgeRouter({ log: () => {} });
+  const a = makeAmp('spe');
+  const b = makeAmp('om');
+  router.addAmplifier(a.service);
+  router.addAmplifier(b.service, { isDefault: true });
+  assert.equal(router.targetFor('ui'), 'om');
+  router.bind('pgxl', 'spe');
+  assert.equal(router.targetFor('pgxl'), 'spe');
+  assert.equal(router.targetFor('ui'), 'om');
+  await router.send('pgxl', { type: 'band.step', direction: 'down' });
+  assert.equal(a.driver.executed.length, 1);
+  assert.equal(b.driver.executed.length, 0);
+});
+
+test('duplicate amplifier ids and bindings to unknown amplifiers throw', () => {
+  const router = new BridgeRouter();
+  router.addAmplifier(makeAmp('spe').service);
+  assert.throws(() => router.addAmplifier(makeAmp('spe').service), /already added: spe/);
+  assert.throws(() => router.bind('http', 'nope'), /unknown amplifier: nope/);
+});
+
+test('invalid commands and a missing amplifier answer FAILED with a reason', async () => {
+  const empty = new BridgeRouter();
+  assert.deepEqual(await empty.send('http', { type: 'operate.set', operate: true }), { phase: OUTCOME.FAILED, reason: 'no amplifier configured' });
+  const router = new BridgeRouter();
+  router.addAmplifier(makeAmp('spe').service);
+  const res = await router.send('http', { type: 'band.set' });
+  assert.equal(res.phase, OUTCOME.FAILED);
+  assert.match(res.reason, /unknown band/);
+});
+
+test('state events pass through and snapshot()/snapshots() expose the targets', () => {
+  const router = new BridgeRouter({ log: () => {} });
+  const a = makeAmp('spe');
+  router.addAmplifier(a.service);
+  const seen = [];
+  router.on('state', (snap) => seen.push(snap));
+  a.driver.emitState({ mode: 'operate', bandMetres: 40 });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].amplifierId, 'spe');
+  assert.equal(seen[0].state.bandMetres, 40);
+  assert.equal(router.snapshot('http').state.mode, 'operate');
+  assert.equal(router.snapshot().amplifierId, 'spe');
+  assert.deepEqual(Object.keys(router.snapshots()), ['spe']);
+  assert.equal(new BridgeRouter().snapshot(), null);
+  assert.equal(new BridgeRouter().snapshot('http'), null);
+});

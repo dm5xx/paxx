@@ -14,6 +14,35 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR };`
 
+### src/core/amp/
+
+- AmplifierService.js (92)
+  decl: `AmplifierService`
+  exports: `{ AmplifierService };`
+
+### src/core/bridge/
+
+- BridgeRouter.js (77)
+  decl: `BridgeRouter`
+  exports: `{ BridgeRouter };`
+
+### src/core/model/
+
+- capabilities.js (60)
+  decl: `supports`
+  exports: `{ supports };`
+- commands.js (79)
+  decl: `fail`, `parseCommand`
+  exports: `{`
+- conditions.js (32)
+  exports: `{ WARNINGS, WARNING_IDS, ALARMS, ALARM_IDS };`
+- outcomes.js (37)
+  decl: `result`, `isFinal`
+  exports: `{ OUTCOME, PHASES, result, isFinal };`
+- state.js (71)
+  decl: `emptyState`, `copyState`
+  exports: `{ MODE, LINK, emptyState, copyState };`
+
 ### src/server/
 
 - ApiRoutes.js (26)
@@ -46,14 +75,32 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### test/
 
+- amplifier-service.test.js (110)
+  decl: `makeService`
+- bridge-router.test.js (73)
+  decl: `makeAmp`
+- capabilities-state.test.js (62)
+- fake-driver.js (49)
+  decl: `FakeDriver`
+  exports: `{ FakeDriver, SPE_2K_FA_CAPABILITIES };`
 - health.test.js (68)
   decl: `start`
 - http-server.test.js (118)
   decl: `makePublic`, `startServer`, `rawGet`
+- model.test.js (47)
 
 ### Constants
 
+- ALARM_IDS = Object.freeze(Object.values(ALARMS))  (src/core/model/conditions.js)
 - API_VERSION = 1  (src/server/ApiRoutes.js)
+- BAND_METRES = Object.freeze([160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4])  (src/core/model/commands.js)
+- COMMAND_TYPES = Object.freeze(Object.values(TYPES))  (src/core/model/commands.js)
 - DAY_MS = 24 * 60 * 60 * 1000  (electron/main.js)
+- DIRECTIONS = Object.freeze(['up', 'down'])  (src/core/model/commands.js)
 - FILE_FLOOR = 60  (tools/coverage-gate.js)
+- MAX_ANTENNAS = 6  (src/core/model/commands.js)
+- MAX_INPUTS = 2  (src/core/model/commands.js)
+- PHASES = Object.freeze(Object.values(OUTCOME))  (src/core/model/outcomes.js)
+- POWER_LEVELS = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/core/model/commands.js)
 - PUBLIC_DIR = path.join(__dirname, '..', '..', 'public')  (src/app/App.js)
+- WARNING_IDS = Object.freeze(Object.values(WARNINGS))  (src/core/model/conditions.js)
