@@ -152,7 +152,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - index.html (111)
 - panel.js (302)
   decl: `num`, `hasKey`, `spePanel`, `rfkitPanel`
-- style.css (267)
+- style.css (271)
 
 ### tools/
 
