@@ -11,6 +11,19 @@ Paxx runs with one amplifier or with three or four, mix and match: SPE Expert 1.
 port and RF-KIT RF2K-S over the network. Direct operation (UI, HTTP API) and the PowerGenius XL bridge run
 **at the same time** — there is no mode switch.
 
+## Contents
+
+- [What Paxx can do](#what-paxx-can-do) · [Supported amplifiers](#supported-amplifiers) · [Requirements](#requirements)
+- [Installing](#installing) (Windows installer, from the sources, data folder) · [First start](#first-start)
+- [Using the app](#using-the-app): [view boxes](#the-view-boxes), [SPE Expert panel](#spe-expert-panel),
+  [RF-KIT panel](#rf-kit-rf2k-s-panel), [Global settings](#global-settings) (Auto operate, Combiner mode),
+  [Conditions](#conditions), [Activity](#activity)
+- [Settings tab](#settings-tab) · [`config.json`](#configjson)
+- [HTTP API](#http-api-apiv1) ([commands](#commands), [UI ↔ API table](#everything-the-ui-does-is-in-the-api))
+- [PowerGenius XL bridge](#powergenius-xl-bridge-opslog-aethersdr-) · [Development](#development)
+  ([code map](#code-map), [screenshots](#screenshots))
+- [Troubleshooting](#troubleshooting) · [Limits and open points](#limits-and-open-points) · [License and credits](#license-and-credits)
+
 ## What Paxx can do
 
 - **One view box per amplifier**: model and port (or host:port) in the head, the amplifier's own front
@@ -241,12 +254,15 @@ output power of the first amplifier.
 single one the button is greyed out). While it is on (green):
 
 - **Operate / standby together**: `operate.set` on one amplifier switches every amplifier.
+- **Power on/off together**: ON wakes every amplifier (each SPE gets its own remote-on pulse), OFF switches
+  every amplifier off; pressing OPERATE on an off amplifier wakes all of them and switches them to operate.
 - **Power level together**: a level clicked in one box is set on every amplifier that has power levels —
   the clicked level wins. The POWER key of one panel steps that amplifier and then sets the others to the
   level it reached.
 - Everything else — band, antenna, input, TUNE, the panel keys — stays on the amplifier whose box you use.
 - Amplifiers that cannot take a command are skipped, not counted as failures: in a mixed rig with an
-  RF-KIT, operate is in step on all, while a power level click sets the SPE amplifiers only.
+  RF-KIT, operate is in step on all, while a power level click sets the SPE amplifiers only (the RF-KIT
+  has no power levels, no power switch and no remote-on line).
 - The PGXL side follows the switch: **one** endpoint (on the first amplifier's port) serves the whole
   group while it is on; with it off every amplifier has its own endpoint on its own port.
 - The switch is **saved in `config.json`** the moment you click it — on again after a restart. *Save &
@@ -428,9 +444,33 @@ curl -X POST http://127.0.0.1:3100/api/v1/commands -H 'content-type: application
      -d '{"type":"operate.set","operate":true}'
 curl -X POST 'http://127.0.0.1:3100/api/v1/commands?amplifier=spe2' -H 'content-type: application/json' \
      -d '{"type":"powerlevel.set","level":"HIGH"}'
+curl -X POST http://127.0.0.1:3100/api/v1/commands -H 'content-type: application/json' -d '{"type":"power.on"}'
 curl -X PUT http://127.0.0.1:3100/api/v1/combiner -H 'content-type: application/json' -d '{"enabled":true}'
 curl -X POST http://127.0.0.1:3100/api/v1/scan
 ```
+
+### Everything the UI does is in the API
+
+Yes — every button, switch and setting of the app is a plain HTTP call; the UI itself is just a client of
+this API. The two-click confirmation for TUNE and RESET is a UI safety only: the API sends those commands
+directly.
+
+| In the UI | HTTP API |
+|---|---|
+| live state, view boxes, meters, Conditions | `GET /api/v1/state` and the SSE stream `GET /api/v1/events` |
+| a key in one amplifier's box (ON, OFF, OPERATE, BAND ±, ANT, INPUT, POWER, TUNE, L/C, DISPLAY/CAT/←/→/SET, RESET) | `POST /api/v1/commands?amplifier=<id>` with the matching command (`power.on`, `power.off`, `operate.set`, `band.step`, `antenna.next`, `input.next`, `powerlevel.next`, `tune.start`, `tuner.step`, `key.press`, `error.reset`) |
+| the LOW / MID / HIGH buttons of a box | `POST /api/v1/commands?amplifier=<id>` with `{"type":"powerlevel.set","level":"LOW"\|"MID"\|"HIGH"}` |
+| an RF-KIT antenna button | `POST /api/v1/commands?amplifier=<id>` with `{"type":"antenna.set","antenna":1..4}` |
+| the outcome chip of an activity entry | the answer of `POST /api/v1/commands` (or the `command` SSE event when it was answered early with `accepted`) |
+| Global settings: **Auto operate** | `PUT /api/v1/auto-operate` `{"enabled":true\|false}` |
+| Global settings: **Combiner mode** | `PUT /api/v1/combiner` `{"enabled":true\|false}` (with it on, `operate.set`, `power.on`/`power.off` and `powerlevel.set` reach every amplifier — the same as a box click) |
+| Settings tab: loaded configuration, serial ports, PGXL endpoints line | `GET /api/v1/config` |
+| Settings tab: **Save & apply** | `PUT /api/v1/config` with the config object |
+| Settings tab: **Scan serial ports** | `POST /api/v1/scan` |
+| the live pill | the SSE connection of `GET /api/v1/events` (and `GET /api/v1/health` for a quick check) |
+
+`operate=1` / `operate=0` from a PowerGenius XL client (OpsLog) is the same path as the OPERATE key: an
+off SPE amplifier is woken with the remote-on pulse first, then switched to operate.
 
 ## PowerGenius XL bridge (OpsLog, AetherSDR, …)
 
@@ -481,7 +521,7 @@ npm run context     # regenerate .claude/context/code-index.md pick up new files
 npm run dist        # electron-builder NSIS installer → dist/Paxx-Setup-<version>.exe (+ latest.yml)
 ```
 
-There is no CI — every check runs locally before a push. 180 node tests and 24 Playwright tests (single
+There is no CI — every check runs locally before a push. 182 node tests and 24 Playwright tests (single
 amplifier 9, three amplifiers 6, screenshots 9) are green, with coverage gates per layer (core ≥ 90 % lines,
 drivers ≥ 90 %, endpoints ≥ 85 %, adapters / server / app ≥ 80 %, every file ≥ 60 %) and a file that no
 test loads fails the gate.

@@ -4,8 +4,13 @@ const { parseCommand, TYPES } = require('../model/commands');
 const { supports } = require('../model/capabilities');
 const { OUTCOME, result } = require('../model/outcomes');
 
-/** Commands the combiner mode keeps in step on every amplifier (user decision 2026-12-19). */
-const SYNCED_TYPES = Object.freeze([TYPES.OPERATE_SET, TYPES.POWERLEVEL_SET, TYPES.POWERLEVEL_NEXT]);
+/**
+ * Commands the combiner mode keeps in step on every amplifier (user decisions 2026-12-19): operate /
+ * standby, switch on / off (the remote-on pulse reaches the other amplifiers too) and the power level.
+ */
+const SYNCED_TYPES = Object.freeze([
+  TYPES.OPERATE_SET, TYPES.POWER_ON, TYPES.POWER_OFF, TYPES.POWERLEVEL_SET, TYPES.POWERLEVEL_NEXT,
+]);
 const SUCCESS_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED]);
 
 /**
@@ -26,16 +31,17 @@ function combineOutcomes(results, ids) {
 }
 
 /**
- * Combiner mode (user decision 2026-12-19): a runtime switch (like auto operate) for several amplifiers
- * that feed one antenna through a combiner. While it is on:
+ * Combiner mode (user decisions 2026-12-19): a runtime switch for several amplifiers that feed one
+ * antenna through a combiner (saved in config.json by the app, see ConfigStore). While it is on:
  *  - `operate.set` on one amplifier switches every amplifier that supports it;
+ *  - `power.on` / `power.off` switches every amplifier that supports it (ON wakes all of them);
  *  - `powerlevel.set` sets the same level on every amplifier that supports it;
  *  - `powerlevel.next` steps the addressed amplifier, then sets the other amplifiers to the level it
  *    ended up at (the clicked/stepped level wins).
  * Everything else (band, antenna, input, tune, keys) is left alone: each amplifier keeps its own.
- * Amplifiers that cannot take the command (e.g. an RF-KIT without power levels) are skipped, not
- * treated as failures. With fewer than two amplifiers or with the switch off, every command goes to
- * the addressed target only. Off after a restart (not persisted, like auto operate).
+ * Amplifiers that cannot take the command (e.g. an RF-KIT without power levels or power switch, an SPE
+ * without remote-on line for power.on) are skipped, not treated as failures. With fewer than two
+ * amplifiers or with the switch off, every command goes to the addressed target only.
  */
 class CombinerSync {
   /**

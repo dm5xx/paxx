@@ -457,6 +457,48 @@ test('remote-on from the config: power.off then power.on wakes the amplifier, wi
   }
 });
 
+test('combiner mode on: power.off / power.on on one amplifier reach the second amplifier too', async () => {
+  const simA = new SpeSimulator({ remoteOn: true });
+  const simB = new SpeSimulator({ remoteOn: true });
+  const store = new MemoryStore({
+    'config.json': {
+      schemaVersion: 2,
+      amplifiers: [
+        { id: 'spe1', name: 'One', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: 0 },
+        { id: 'spe2', name: 'Two', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: 0 },
+      ],
+      pgxl: { enabled: false, host: '127.0.0.1' },
+    },
+  });
+  const app = createApp({
+    log: () => {},
+    store,
+    serialPortClass: wiredPortClass({ COM3: simA, COM4: simB }),
+    serialPortLister: async () => [],
+    retryMs: 50,
+  });
+  const info = await app.start({ port: 0 });
+  try {
+    await waitState(info.url, (b) => b.link === 'connected' && b.amplifiers.length === 2
+      && b.amplifiers.every((a) => a.link === 'connected'));
+    await putCombiner(info.url, true);
+    await waitState(info.url, (b) => b.combiner.enabled === true);
+    // OFF on one amplifier switches both off
+    const off = await post(info.url, { type: 'power.off' }, 'spe1');
+    assert.ok(['accepted', 'confirmed'].includes(off.phase), `unexpected phase ${off.phase}`);
+    await until(() => simA.poweredOff && simB.poweredOff, 3000, 'both amplifiers off');
+    // ON on one amplifier wakes both (one remote-on pulse per amplifier)
+    const on = await post(info.url, { type: 'power.on' }, 'spe1');
+    assert.ok(['accepted', 'confirmed'].includes(on.phase), `unexpected phase ${on.phase}`);
+    await until(() => simA.poweredOff === false && simB.poweredOff === false, 6000, 'both amplifiers awake');
+    assert.deepEqual(simA.lines, { dtr: true, rts: false });
+    assert.deepEqual(simB.lines, { dtr: true, rts: false });
+    await waitState(info.url, (b) => b.amplifiers.every((a) => a.link === 'connected' && a.state.mode === 'standby'));
+  } finally {
+    await app.close();
+  }
+});
+
 test('explicit mode keeps the config routes read-only', async () => {
   const app = createApp({ log: () => {}, amplifier: 'simulator', serialPortLister: async () => [] });
   const info = await app.start({ port: 0 });

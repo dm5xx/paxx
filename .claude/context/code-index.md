@@ -39,7 +39,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - AmplifierService.js (111)
   decl: `AmplifierService`
   exports: `{ AmplifierService };`
-- CombinerSync.js (150)
+- CombinerSync.js (156)
   decl: `combineOutcomes`, `CombinerSync`
   exports: `{ CombinerSync, combineOutcomes, SYNCED_TYPES };`
 - GroupAmplifierService.js (140)
@@ -174,14 +174,14 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `makeService`
 - api.test.js (271)
   decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
-- app-config.test.js (519)
+- app-config.test.js (561)
   decl: `wiredPortClass`, `until`, `freePort`, `post`, `putCombiner`
 - auto-operate.test.js (95)
   decl: `sleep`, `makeRig`, `state`
 - bridge-router.test.js (104)
   decl: `makeAmp`
 - capabilities-state.test.js (67)
-- combiner-sync.test.js (189)
+- combiner-sync.test.js (219)
   decl: `makeRig`, `types`
 - config.test.js (170)
 - early-reply.test.js (83)
@@ -313,7 +313,6 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - STATUS_TRIES = 2  (src/drivers/spe-expert/SpeExpertDriver.js)
 - SUCCESS_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/amp/CombinerSync.js)
 - SUCCESS_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/amp/GroupAmplifierService.js)
-- SYNCED_TYPES = Object.freeze([TYPES.OPERATE_SET, TYPES.POWERLEVEL_SET, TYPES.POWERLEVEL_NEXT])  (src/core/amp/CombinerSync.js)
 - SYNC_AMP = 0xaa  (src/drivers/spe-expert/frames.js)
 - SYNC_AMP_BYTES = Buffer.from([SYNC_AMP, SYNC_AMP, SYNC_AMP])  (src/drivers/spe-expert/frames.js)
 - SYNC_HOST = 0x55  (src/drivers/spe-expert/frames.js)

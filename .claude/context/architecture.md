@@ -232,8 +232,9 @@ the frames came in 2 Read chunks, complete until a device error).
   it is never the router default and does not appear in `state.amplifiers`.
 - `src/core/amp/CombinerSync.js` (2026-12-19): the runtime switch "Combiner mode" and the dispatcher every
   command source goes through (`runtime.dispatch`, used by `ApiRoutes`, `PgxlServer` via the group target and
-  `AutoOperate`). Off (or fewer than two amplifiers): `router.sendTo(id, raw)` as before. On: `operate.set`
-  and `powerlevel.set` go to every amplifier that supports them (capabilities are respected - an RF-KIT is
+  `AutoOperate`). Off (or fewer than two amplifiers): `router.sendTo(id, raw)` as before. On: `operate.set`,
+  `power.on`, `power.off` and `powerlevel.set` go to every amplifier that supports them (2026-12-19 user
+  decision: ON/OFF in one box reach the other amplifiers too; capabilities are respected - an RF-KIT is
   skipped for power levels, not counted as failure); `powerlevel.next` steps the addressed amplifier and then
   sets the others to the level it reports (or the next level of its capability list when the state has not
   arrived yet); everything else (band, antenna, input, tune, keys) is not synced. Outcomes: CONFIRMED if all

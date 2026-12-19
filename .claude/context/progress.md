@@ -351,3 +351,13 @@ pm run manual (manual project now 9 tests, web-tests/manual.spec.js): panel.png,
 
 - 2026-12-19: USB stick back: E:\\paxx\\Paxx-Setup-0.4.3.exe + latest.yml copied and verified (sha512 and size match dist and latest.yml; version 0.4.3). Old 0.4.1/0.4.2 installers still on the stick (not touched).
 
+- 2026-12-19: user: with combiner mode on, ON on one amplifier must switch the second on too (and the
+  functionality must all be reachable via HTTP API; build an extensive README with screenshots). Done:
+  CombinerSync SYNCED_TYPES now also contains power.on and power.off (capabilities respected: RF-KIT has no
+  power switch, an SPE with remoteOn false is skipped for power.on); tests: combiner-sync (power.off/on
+  reach supporting amplifiers, addressed non-supporting target gets its own refusal), app-config (combiner
+  on: power.off on spe1 switches both simulators off, power.on on spe1 wakes both - standard sequence on
+  both line sets). Answered the API question: every UI action maps to an endpoint (state/events, commands,
+  auto-operate, combiner, config GET/PUT, scan); README got a Table of contents, a Combiner 'power on/off
+  together' bullet and a new section 'Everything the UI does is in the API' (mapping table), test counts
+  updated (182 node, 24 Playwright); screenshots regenerated (12 files). Version 0.4.4.

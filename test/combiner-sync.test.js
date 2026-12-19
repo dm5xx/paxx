@@ -85,6 +85,36 @@ test('combiner mode on: powerlevel.set sets the clicked level on every amplifier
   assert.deepEqual(types(drivers.kit), ['operate.set']);
 });
 
+test('combiner mode on: power.off and power.on reach every amplifier that supports them', async () => {
+  const withRemote = { ...SPE_2K_FA_CAPABILITIES, powerOn: true };
+  const withoutRemote = { ...SPE_2K_FA_CAPABILITIES, powerOn: false }; // SPE without remote-on line
+  const kitCaps = { ...SPE_2K_FA_CAPABILITIES, powerOn: false, powerOff: false }; // RF-KIT: no power switch
+  const rig = makeRig(['a1', 'a2', 'kit', 'kit2'], (id) => {
+    // kit: RF-KIT without any power switch; kit2: a hypothetical third family with both
+    if (id === 'kit' || id === 'kit2') return { ...kitCaps, powerOff: id === 'kit2', powerOn: id === 'kit2' };
+    return id === 'a2' ? withoutRemote : withRemote;
+  });
+  rig.sync.setEnabled(true);
+  // OFF: every amplifier with a power switch (the RF-KIT has none); the SPE without remote-on line too
+  let res = await rig.sync.execute('a1', { type: 'power.off' });
+  assert.equal(res.phase, OUTCOME.CONFIRMED);
+  assert.deepEqual(types(rig.drivers.a1), ['power.off']);
+  assert.deepEqual(types(rig.drivers.a2), ['power.off']);
+  assert.deepEqual(types(rig.drivers.kit), []);
+  assert.deepEqual(types(rig.drivers.kit2), ['power.off']);
+  // ON: only the amplifiers with a remote-on line (a1 and kit2 here); a2 and the RF-KIT kit are skipped
+  res = await rig.sync.execute('a1', { type: 'power.on' });
+  assert.equal(res.phase, OUTCOME.CONFIRMED);
+  assert.deepEqual(types(rig.drivers.a1), ['power.off', 'power.on']);
+  assert.deepEqual(types(rig.drivers.a2), ['power.off']);
+  assert.deepEqual(types(rig.drivers.kit), []);
+  assert.deepEqual(types(rig.drivers.kit2), ['power.off', 'power.on']);
+  // addressed at an amplifier without power.on: its own honest refusal, nothing synced
+  res = await rig.sync.execute('a2', { type: 'power.on' });
+  assert.equal(res.phase, OUTCOME.NOT_SUPPORTED);
+  assert.equal(rig.drivers.a1.executed.length, 2);
+});
+
 test('powerlevel.next steps the target; the other amplifiers are set to the level it ended up at', async () => {
   const { drivers, sync } = makeRig();
   sync.setEnabled(true);

@@ -121,6 +121,8 @@ For amplifiers that feed one antenna through a combiner (two or more amplifiers;
 with a single one). While it is on (green):
 
 - **Operate / standby together**: `operate.set` on one amplifier switches every amplifier.
+- **Power on/off together**: ON wakes every amplifier (each SPE gets its own remote-on pulse), OFF switches
+  every amplifier off; OPERATE on an off amplifier wakes all of them and switches them to operate.
 - **Power level together**: a level clicked in one box is set on every amplifier that has power levels
   (`powerlevel.set`) - the clicked level wins. The POWER key of one panel steps that amplifier and then
   sets the others to the level it reached (`powerlevel.set`).
