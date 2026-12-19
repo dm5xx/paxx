@@ -70,6 +70,12 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: PGXL capture 2 attempt: OpsLog amp card said "not connected" with `read tcp 127.0.0.1:50950 ->
+  127.0.0.1:9008 i/o timeout`; the log has only the first connection (:50855) -> second connection from
+  another source port was never accepted by the single-client probe. pgxl-probe.ps1 rewritten for several
+  concurrent connections (per-client banner/buffer, log lines with `:<port>`, 5 ms loop; NC = no delay).
+  Verified locally with two concurrent node clients (both got banner + own replies, disconnects logged,
+  `# done` footer). README + expectations doc updated; zip repacked. Next: capture 3 with the new probe.
 - 2026-12-19: PGXL capture 1 (idle) from E:\paxx\paxx-probe\pgxl-probe.log -> test/fixtures/opslog-pgxl-idle.log,
   findings in docs/protocol/pgxl-client-expectations.md: OpsLog connects to 127.0.0.1:9008, accepts banner
   V3.9.9, polls `C<seq>|status\n` every ~250 ms (19 polls, seq 1..19), accepts our R<seq>|0|key=value replies.

@@ -67,9 +67,15 @@ expectations, not an exact amplifier.
    the probe window - every line shows up as `RX`.
 4. Wait until the capture time is over (or press Ctrl+C), then send `pgxl-probe.log`.
 
-The log holds `CONNECT` / `RX <ms> <line>` / `TX <ms> <line>` / `DISCONNECT` lines. Everything OpsLog sends
-becomes visible, including commands that are not in the API document (`R<seq>|0|` with an empty message is
-the probe's answer to commands it does not know).
+The probe serves **several connections at the same time** (OpsLog opens more than one; each connection gets
+its own banner `V3.9.9` and its own line buffer). Every log line names the client port:
+`CONNECT <ms> :<port> ...`, `RX <ms> :<port> <line>`, `TX <ms> :<port> <line>`, `DISCONNECT <ms> :<port>`.
+Everything OpsLog sends becomes visible, including commands that are not in the API document (`R<seq>|0|`
+with an empty message is the probe's answer to commands it does not know).
+
+If OpsLog still says *not connected* with `read tcp 127.0.0.1:<port> -> 127.0.0.1:9008 i/o timeout`, look into
+the log: which connections arrived, what did each one send after the banner, and did one of them stay silent?
+That is the information the next probe version is built from - send the log anyway.
 
 ## Alternative without PowerShell: Node probe
 

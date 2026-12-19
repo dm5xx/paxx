@@ -17,6 +17,21 @@ What a real client sends and expects, captured with `tools/probe/pgxl-probe.ps1`
 - The capture ends after 19 polls (about 5 s) without `DISCONNECT`/`# done` lines: the probe was stopped early
   (Ctrl+C leaves no footer).
 
+## Capture 2 attempt: OpsLog said "not connected" (2026-12-19)
+
+OpsLog showed the amplifier as **not connected** with the error
+`read tcp 127.0.0.1:50950 -> 127.0.0.1:9008 i/o timeout`, so the amplifier card could not be operated.
+
+The capture log of that attempt holds one connection only (`127.0.0.1:50855`, polled `status` 19 times, all
+answered), and it ended after ~5 s without a footer. The error names a **different source port (50950)**: so
+OpsLog either opened a second connection that the single-client probe never accepted (it sat in the backlog
+and timed out), or it reconnected after the first connection / the probe was gone.
+
+The probe was changed to **serve several connections at once** (each with its own banner and line buffer;
+log lines now name the client port as `RX <ms> :<port> <line>`). Capture 3 with that version has to show
+whether there is a second connection and what OpsLog sends on it (or expects - possibly an unsolicited
+`S<n>|...` status stream).
+
 ## Open (capture 2)
 
 - Operate/standby from the OpsLog amplifier card -> the reply/policy for that command.

@@ -5,6 +5,10 @@
 # data in the documented formats (banner V<a.b.c>\r\n, requests C<seq>|<cmd>\n, replies R<seq>|0|<message>),
 # enough to keep the client talking - the goal is the capture, not an exact amplifier.
 #
+# Several connections are served at the same time (OpsLog opens more than one; each gets its own banner and
+# its own line buffer). Every log line names the client port:
+#   CONNECT <ms> :<port>   TX <ms> :<port> <line>   RX <ms> :<port> <line>   DISCONNECT <ms> :<port>
+#
 #   pgxl-probe.cmd [seconds] [port] [logfile]
 #   pgxl-probe.cmd 120 9008 pgxl-probe.log
 param(
@@ -37,63 +41,56 @@ $listener = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::A
 $listener.Start()
 Add-Log ("# listening, capture time {0} s" -f $Seconds)
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-$client = $null
-$stream = $null
-$lineBuf = ''
+$clients = New-Object System.Collections.ArrayList
+$code = 0
 try {
   while ($sw.ElapsedMilliseconds -lt ($Seconds * 1000)) {
-    if ($null -eq $client) {
-      if ($listener.Pending()) {
-        $client = $listener.AcceptTcpClient()
-        $stream = $client.GetStream()
-        $lineBuf = ''
-        Add-Log ("CONNECT {0}ms from {1}" -f $sw.ElapsedMilliseconds, $client.Client.RemoteEndPoint)
-        $bytes = [System.Text.Encoding]::ASCII.GetBytes($banner + "`r`n")
-        $stream.Write($bytes, 0, $bytes.Length)
-        Add-Log ("TX {0}ms {1}" -f $sw.ElapsedMilliseconds, $banner)
-      } else {
-        Start-Sleep -Milliseconds 20
-        continue
-      }
+    while ($listener.Pending()) {
+      $tcp = $listener.AcceptTcpClient()
+      $tcp.NoDelay = $true
+      $stream = $tcp.GetStream()
+      $peerPort = $tcp.Client.RemoteEndPoint.Port
+      $bytes = [System.Text.Encoding]::ASCII.GetBytes($banner + "`r`n")
+      $stream.Write($bytes, 0, $bytes.Length)
+      Add-Log ("CONNECT {0}ms :{1} from {2}" -f $sw.ElapsedMilliseconds, $peerPort, $tcp.Client.RemoteEndPoint)
+      Add-Log ("TX {0}ms :{1} {2}" -f $sw.ElapsedMilliseconds, $peerPort, $banner)
+      [void]$clients.Add(@{ tcp = $tcp; stream = $stream; port = $peerPort; buf = '' })
     }
-    $n = $client.Available
-    if ($n -gt 0) {
-      $buf = New-Object byte[] $n
-      $read = $stream.Read($buf, 0, $n)
-      if ($read -gt 0) {
-        $lineBuf += [System.Text.Encoding]::ASCII.GetString($buf, 0, $read)
-        $parts = [regex]::Split($lineBuf, "\r\n|\r|\n")
-        $lineBuf = $parts[$parts.Length - 1]
-        for ($i = 0; $i -lt ($parts.Length - 1); $i++) {
-          $line = $parts[$i]
-          if (-not $line) { continue }
-          Add-Log ("RX {0}ms {1}" -f $sw.ElapsedMilliseconds, $line)
-          if ($line -match '^C(\d+)\|(.*)$') {
-            $seq = $Matches[1]
-            $reply = 'R' + $seq + '|0|' + (Get-Reply $Matches[2])
-            $out = [System.Text.Encoding]::ASCII.GetBytes($reply + "`n")
-            $stream.Write($out, 0, $out.Length)
-            Add-Log ("TX {0}ms {1}" -f $sw.ElapsedMilliseconds, $reply)
+    for ($ci = $clients.Count - 1; $ci -ge 0; $ci--) {
+      $c = $clients[$ci]
+      $n = $c.tcp.Available
+      if ($n -gt 0) {
+        $buf = New-Object byte[] $n
+        $read = $c.stream.Read($buf, 0, $n)
+        if ($read -gt 0) {
+          $c.buf += [System.Text.Encoding]::ASCII.GetString($buf, 0, $read)
+          $parts = [regex]::Split($c.buf, "\r\n|\r|\n")
+          $c.buf = $parts[$parts.Length - 1]
+          for ($i = 0; $i -lt ($parts.Length - 1); $i++) {
+            $line = $parts[$i]
+            if (-not $line) { continue }
+            Add-Log ("RX {0}ms :{1} {2}" -f $sw.ElapsedMilliseconds, $c.port, $line)
+            if ($line -match '^C(\d+)\|(.*)$') {
+              $reply = 'R' + $Matches[1] + '|0|' + (Get-Reply $Matches[2])
+              $out = [System.Text.Encoding]::ASCII.GetBytes($reply + "`n")
+              $c.stream.Write($out, 0, $out.Length)
+              Add-Log ("TX {0}ms :{1} {2}" -f $sw.ElapsedMilliseconds, $c.port, $reply)
+            }
           }
         }
+      } elseif ($c.tcp.Client.Poll(0, [System.Net.Sockets.SelectMode]::SelectRead) -and $c.tcp.Available -eq 0) {
+        Add-Log ("DISCONNECT {0}ms :{1}" -f $sw.ElapsedMilliseconds, $c.port)
+        try { $c.stream.Close(); $c.tcp.Close() } catch { }
+        $clients.RemoveAt($ci)
       }
-    } elseif ($null -ne $client.Client) {
-      # poll: a closed socket shows up as Available 0 and a failed peek
-      if ($client.Client.Poll(0, [System.Net.Sockets.SelectMode]::SelectRead) -and $client.Client.Available -eq 0) {
-        Add-Log ("DISCONNECT {0}ms" -f $sw.ElapsedMilliseconds)
-        $stream.Close()
-        $client.Close()
-        $client = $null
-        $stream = $null
-      }
-      Start-Sleep -Milliseconds 20
     }
+    Start-Sleep -Milliseconds 5
   }
 } catch {
   Add-Log ("# error: {0}" -f $_.Exception.Message)
   $code = 1
 } finally {
-  if ($null -ne $client) { try { $stream.Close(); $client.Close() } catch { } }
+  foreach ($c in $clients) { try { $c.stream.Close(); $c.tcp.Close() } catch { } }
   $listener.Stop()
   Add-Log '# done'
 }
