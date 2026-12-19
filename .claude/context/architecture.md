@@ -56,7 +56,7 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
 `test/fake-driver.js` is the reference test double; `SPE_2K_FA_CAPABILITIES` there lists what the 2K-FA can do
 (no 4 m, no power.on yet - the protocol has no ON command).
 
-## What exists (phase 2)
+## What exists (phase 3)
 
 - `src/server`: HttpServer (API + static files from `public/`), Router, ApiRoutes with only `/api/v1/health`.
 - `src/core/model`: outcome phases (accepted/confirmed/unknown/failed/not-supported), generic command vocabulary
@@ -65,5 +65,23 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
 - `src/core/amp/AmplifierService.js`: state + link + serialised command queue, NOT_SUPPORTED before the driver,
   driver exceptions -> FAILED.
 - `src/core/bridge/BridgeRouter.js`: amplifiers by id, default target, per-source bindings, send(), snapshots.
+- `src/drivers/spe-expert/`:
+  - `keys.js` KEYS (0x01..0x11, 0x82/0x83, 0x90) + KEY_NAMES.
+  - `frames.js` encodeHostFrame/encodeKey (`55 55 55 len data chk`), AmpFrameDecoder (ACK, STATUS 67+chkLo+chkHi
+    [2C] CRLF, DISPLAY 0x6A 371 bytes skipped, resync), HostFrameDecoder (for the simulator/tests).
+  - `status.js` parseStatus (19 CSV fields, layouts `C,...` and `,...,`), toGenericState, band code <-> metres.
+  - `SpeExpertDriver.js` capabilitiesFor (2K-FA / 1.3K-FA; powerOn only with remoteOn), transport port (open/close/
+    write/data/close/error/setLine), status poll ~2/s, link state (FAIL_LIMIT = 3 misses), key echo wait,
+    absolute commands as key sequences with status read-back (setOperate, setBand via BAND +/- steps, cycleTo /
+    cycleNext for antenna, input, power level; tune needs STANDBY; backlight/powerOff on echo = ACCEPTED; powerOn =
+    remote-on pulse then wait for a status). Lost echo or missing status = UNKNOWN.
+  - `SpeSimulator.js` byte-level amplifier stand-in and transport (ACK echo, 67-byte status, POWER_OFF silence,
+    ignoreKeys/stuckKeys/remoteOn hooks).
 - `src/app/App.js`: createApp -> start/close. `src/index.js` standalone entry, `electron/main.js` shell.
-- Tests: harness/model/service/router tests; coverage gate `tools/coverage-gate.js`; code index `tools/gen_context.py`.
+- Tests: harness/model/service/router + frames/status/driver/simulator tests (66); coverage gate
+  `tools/coverage-gate.js`; code index `tools/gen_context.py`.
+
+## Next (phase 4)
+
+HTTP API (state, commands, SSE), config store with schemaVersion + migrations, front-panel UI (needs the
+front-panel reference from the user), Electron wiring of driver + router, Playwright tests, manual chapter.

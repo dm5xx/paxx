@@ -1,0 +1,422 @@
+'use strict';
+
+const { EventEmitter } = require('node:events');
+const { OUTCOME, result } = require('../../core/model/outcomes');
+const { MODE, LINK, emptyState, copyState } = require('../../core/model/state');
+const { TYPES } = require('../../core/model/commands');
+const { encodeKey, AmpFrameDecoder } = require('./frames');
+const { KEYS, KEY_NAMES } = require('./keys');
+const { parseStatus, toGenericState } = require('./status');
+
+const POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH']);
+const POLL_INTERVAL_MS = 500; // about twice per second (third-party observation)
+const ECHO_TIMEOUT_MS = 1000;
+const STATUS_TIMEOUT_MS = 1500;
+const POWER_ON_TIMEOUT_MS = 15000;
+const FAIL_LIMIT = 3; // unanswered status requests in a row before the link counts as disconnected
+
+/** What the two models can do, from the Application Programmer's Guide p. 7-9. */
+const BASE_CAPABILITIES = Object.freeze({
+  '2K-FA': Object.freeze({
+    operate: true, bands: Object.freeze([160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6]), antennas: 6, inputs: 2,
+    powerLevels: POWER_ORDER, tune: true, powerOff: true, backlight: true,
+  }),
+  '1.3K-FA': Object.freeze({
+    operate: true, bands: Object.freeze([160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4]), antennas: 4, inputs: 2,
+    powerLevels: POWER_ORDER, tune: true, powerOff: true, backlight: true,
+  }),
+});
+
+/**
+ * @param {string} model  '2K-FA' | '1.3K-FA'
+ * @param {{remoteOn?: object|null}} [options]  powerOn is only offered when a remote-on pulse is configured
+ * @returns {object} capabilities for core/model/capabilities
+ */
+function capabilitiesFor(model, { remoteOn = null } = {}) {
+  const base = BASE_CAPABILITIES[model];
+  if (!base) throw new Error(`unknown SPE Expert model: ${model}`);
+  return Object.freeze({ ...base, powerOn: Boolean(remoteOn) });
+}
+
+const DEFAULT_TIMERS = Object.freeze({
+  setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
+  clearTimeout: (handle) => globalThis.clearTimeout(handle),
+  setInterval: (fn, ms) => globalThis.setInterval(fn, ms),
+  clearInterval: (handle) => globalThis.clearInterval(handle),
+});
+
+/**
+ * Driver for the SPE Expert 1.3K-FA / 2K-FA behind a byte transport.
+ *
+ * Transport port (injected; SpeSimulator is the reference implementation for tests):
+ *   { open?() -> Promise|void, close?() -> Promise|void, write(buffer) -> Promise|void,
+ *     on('data', chunk), on('close'), on('error'),
+ *     setLine?(line: 'dtr'|'rts', level: boolean) -> Promise|void }   // only used for power.on
+ *
+ * All keys of the protocol are relative or toggles and the ACK only echoes the key; the proof is the
+ * 67-byte status (key 0x90). Every absolute command therefore becomes a short key sequence with a status
+ * read-back (~/knowledge/proto/spe-expert.md). A lost echo or a missing status answers OUTCOME.UNKNOWN -
+ * never a silent retry. Operations and the poll run through one queue, so frames never interleave.
+ *
+ * Events: 'state' (generic state object), 'link' (LINK.CONNECTED | LINK.DISCONNECTED).
+ */
+class SpeExpertDriver extends EventEmitter {
+  /**
+   * @param {{transport: object, model?: string, remoteOn?: {line: 'dtr'|'rts', activeLevel: boolean, pulseMs: number}|null,
+   *          pollIntervalMs?: number, echoTimeoutMs?: number, statusTimeoutMs?: number, powerOnTimeoutMs?: number,
+   *          timers?: object, log?: Function}} options
+   */
+  constructor({
+    transport, model = '2K-FA', remoteOn = null, pollIntervalMs = POLL_INTERVAL_MS,
+    echoTimeoutMs = ECHO_TIMEOUT_MS, statusTimeoutMs = STATUS_TIMEOUT_MS, powerOnTimeoutMs = POWER_ON_TIMEOUT_MS,
+    timers = DEFAULT_TIMERS, log = () => {},
+  } = {}) {
+    super();
+    if (!transport) throw new Error('transport is required');
+    this.transport = transport;
+    this.model = model;
+    this.remoteOn = remoteOn;
+    this.capabilities = capabilitiesFor(model, { remoteOn });
+    this.pollIntervalMs = pollIntervalMs;
+    this.echoTimeoutMs = echoTimeoutMs;
+    this.statusTimeoutMs = statusTimeoutMs;
+    this.powerOnTimeoutMs = powerOnTimeoutMs;
+    this.timers = timers;
+    this.log = log;
+    this.decoder = new AmpFrameDecoder();
+    this.state = emptyState();
+    this.link = LINK.DISCONNECTED;
+    this.lastStatus = null;
+    this.chain = Promise.resolve();
+    this.ackWaiter = null;
+    this.statusWaiter = null;
+    this.statusFailures = 0;
+    this.pollTimer = null;
+    this.started = false;
+    this.onData = (chunk) => this.handleData(chunk);
+    this.onClose = () => this.handleClose();
+    this.onError = (e) => this.log(`transport error: ${e && e.message ? e.message : e}`);
+  }
+  /** Opens the transport and starts the status poll (about twice per second). */
+  async start() {
+    if (this.started) return;
+    this.started = true;
+    if (typeof this.transport.open === 'function') await this.transport.open();
+    this.transport.on('data', this.onData);
+    this.transport.on('close', this.onClose);
+    this.transport.on('error', this.onError);
+    this.pollTimer = this.timers.setInterval(() => this.poll(), this.pollIntervalMs);
+    if (this.pollTimer && typeof this.pollTimer.unref === 'function') this.pollTimer.unref();
+    this.poll();
+  }
+
+  /** Stops the poll, detaches from the transport and closes it. */
+  async stop() {
+    this.started = false;
+    if (this.pollTimer) this.timers.clearInterval(this.pollTimer);
+    this.pollTimer = null;
+    if (typeof this.transport.off === 'function') {
+      this.transport.off('data', this.onData);
+      this.transport.off('close', this.onClose);
+      this.transport.off('error', this.onError);
+    }
+    if (typeof this.transport.close === 'function') await this.transport.close();
+    this.setLink(LINK.DISCONNECTED);
+  }
+
+  // --- transport / protocol internals -------------------------------------------------------------
+
+  enqueue(task) {
+    const run = this.chain.then(task);
+    this.chain = run.catch(() => {});
+    return run;
+  }
+
+  poll() {
+    if (!this.started) return;
+    this.enqueue(() => this.syncState());
+  }
+
+  /**
+   * One status round-trip; updates the state and the link. Never throws: false means no answer
+   * within statusTimeoutMs. FAIL_LIMIT misses in a row mark the link as disconnected.
+   */
+  async syncState() {
+    try {
+      await this.readStatus();
+      this.statusFailures = 0;
+      this.setLink(LINK.CONNECTED);
+      return true;
+    } catch (e) {
+      this.statusFailures += 1;
+      if (this.statusFailures === 1) this.log(`status not answered: ${e.message}`);
+      if (this.statusFailures >= FAIL_LIMIT) this.setLink(LINK.DISCONNECTED);
+      return false;
+    }
+  }
+
+  setLink(link) {
+    if (this.link === link) return;
+    this.link = link;
+    this.emit('link', link);
+  }
+
+  handleClose() {
+    this.log('transport closed');
+    this.setLink(LINK.DISCONNECTED);
+  }
+
+  handleData(chunk) {
+    for (const frame of this.decoder.push(chunk)) this.handleFrame(frame);
+  }
+
+  handleFrame(frame) {
+    if (frame.type === 'ack') this.onAck(frame.key);
+    else if (frame.type === 'status') this.onStatusPayload(frame.payload);
+    // 'display' frames (undocumented LCD/RCU) are skipped in this phase
+  }
+
+  onAck(key) {
+    const waiter = this.ackWaiter;
+    if (waiter && waiter.key === key) waiter.resolve(key);
+    else this.log(`unexpected echo ${KEY_NAMES[key] || key}`);
+  }
+
+  onStatusPayload(payload) {
+    let status;
+    try {
+      status = parseStatus(payload);
+    } catch (e) {
+      this.log(`invalid status frame: ${e.message}`);
+      return;
+    }
+    this.lastStatus = status;
+    this.state = copyState({ ...emptyState(), ...toGenericState(status) });
+    this.emit('state', this.state);
+    const waiter = this.statusWaiter;
+    if (waiter) waiter.resolve(status);
+  }
+
+  /** Sends the STATUS key and resolves with the next status frame. */
+  readStatus() {
+    return new Promise((resolve, reject) => {
+      const timer = this.timers.setTimeout(() => {
+        this.statusWaiter = null;
+        reject(new Error('status timeout'));
+      }, this.statusTimeoutMs);
+      this.statusWaiter = {
+        resolve: (status) => {
+          this.timers.clearTimeout(timer);
+          this.statusWaiter = null;
+          resolve(status);
+        },
+      };
+      this.write(encodeKey(KEYS.STATUS));
+    });
+  }
+
+  /** Sends one key and resolves when its echo (ACK) arrives. */
+  press(key) {
+    return new Promise((resolve, reject) => {
+      const timer = this.timers.setTimeout(() => {
+        this.ackWaiter = null;
+        reject(new Error(`no echo for ${KEY_NAMES[key] || key}`));
+      }, this.echoTimeoutMs);
+      this.ackWaiter = {
+        key,
+        resolve: (echoed) => {
+          this.timers.clearTimeout(timer);
+          this.ackWaiter = null;
+          resolve(echoed);
+        },
+      };
+      this.write(encodeKey(key));
+    });
+  }
+
+  write(buffer) {
+    const out = this.transport.write(buffer);
+    if (out && typeof out.catch === 'function') out.catch((e) => this.log(`write failed: ${e.message}`));
+  }
+
+  sleep(ms) {
+    return new Promise((resolve) => {
+      this.timers.setTimeout(resolve, ms);
+    });
+  }
+  // --- generic commands ---------------------------------------------------------------------------
+
+  /**
+   * Runs one validated generic command (see core/model/commands.js) as a key sequence with read-back.
+   * @param {{type: string}} command
+   * @returns {Promise<{phase: string, reason?: string}>}
+   */
+  execute(command) {
+    return this.enqueue(() => this.run(command));
+  }
+
+  async run(command) {
+    switch (command.type) {
+      case TYPES.OPERATE_SET:
+        return this.setOperate(command.operate);
+      case TYPES.BAND_SET:
+        return this.setBand(command.metres);
+      case TYPES.BAND_STEP:
+        return this.stepBand(command.direction);
+      case TYPES.ANTENNA_SET:
+        return this.cycleTo('antenna', KEYS.ANTENNA, command.antenna, this.antennaOrder());
+      case TYPES.ANTENNA_NEXT:
+        return this.cycleNext('antenna', KEYS.ANTENNA, this.antennaOrder());
+      case TYPES.INPUT_SET:
+        return this.cycleTo('input', KEYS.INPUT, command.input, this.inputOrder());
+      case TYPES.INPUT_NEXT:
+        return this.cycleNext('input', KEYS.INPUT, this.inputOrder());
+      case TYPES.POWERLEVEL_SET:
+        return this.cycleTo('powerLevel', KEYS.POWER_LEVEL, command.level, POWER_ORDER);
+      case TYPES.POWERLEVEL_NEXT:
+        return this.cycleNext('powerLevel', KEYS.POWER_LEVEL, POWER_ORDER);
+      case TYPES.TUNE_START:
+        return this.startTune();
+      case TYPES.BACKLIGHT_SET:
+        return this.setBacklight(command.on);
+      case TYPES.POWER_OFF:
+        return this.powerOff();
+      case TYPES.POWER_ON:
+        return this.powerOn();
+      default:
+        return result(OUTCOME.NOT_SUPPORTED, { reason: `SPE driver does not know ${command.type}` });
+    }
+  }
+
+  antennaOrder() {
+    return Array.from({ length: this.capabilities.antennas }, (_, i) => i + 1);
+  }
+
+  inputOrder() {
+    return Array.from({ length: this.capabilities.inputs }, (_, i) => i + 1);
+  }
+
+  /** Presses a key (waits for the echo) and requests a fresh status. */
+  async pressAndRead(key) {
+    try {
+      await this.press(key);
+    } catch (e) {
+      return { ok: false, reason: e.message };
+    }
+    if (!(await this.syncState())) return { ok: false, reason: 'no status after key' };
+    return { ok: true };
+  }
+
+  async setOperate(operate) {
+    const want = operate ? MODE.OPERATE : MODE.STANDBY;
+    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    if (this.state.mode === want) return result(OUTCOME.CONFIRMED);
+    const step = await this.pressAndRead(KEYS.OPERATE);
+    if (!step.ok) return result(OUTCOME.UNKNOWN, { reason: step.reason });
+    if (this.state.mode === want) return result(OUTCOME.CONFIRMED);
+    return result(OUTCOME.UNKNOWN, { reason: `mode is ${this.state.mode}, not ${want}` });
+  }
+
+  async stepBand(direction) {
+    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    const before = this.state.bandMetres;
+    const step = await this.pressAndRead(direction === 'up' ? KEYS.BAND_UP : KEYS.BAND_DOWN);
+    if (!step.ok) return result(OUTCOME.UNKNOWN, { reason: step.reason });
+    if (this.state.bandMetres !== before) return result(OUTCOME.CONFIRMED);
+    return result(OUTCOME.UNKNOWN, { reason: 'band did not change' });
+  }
+
+  /** Absolute band: step key by key toward the target; the status after each press says where it is. */
+  async setBand(metres) {
+    const order = this.capabilities.bands;
+    const target = order.indexOf(metres);
+    if (target < 0) return result(OUTCOME.NOT_SUPPORTED, { reason: `band ${metres} m is not in the band list` });
+    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    while (this.state.bandMetres !== metres) {
+      const from = order.indexOf(this.state.bandMetres);
+      if (from < 0) return result(OUTCOME.UNKNOWN, { reason: `band unknown: ${this.state.bandMetres} m` });
+      const step = await this.stepBand(target > from ? 'up' : 'down');
+      if (step.phase !== OUTCOME.CONFIRMED) return step;
+    }
+    return result(OUTCOME.CONFIRMED);
+  }
+
+  /** Absolute value on a cyclic key (antenna, input, power level): press and read back until it matches. */
+  async cycleTo(field, key, target, order) {
+    if (!order.includes(target)) return result(OUTCOME.NOT_SUPPORTED, { reason: `${field} ${target} is not available` });
+    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    for (let presses = 0; this.state[field] !== target; presses += 1) {
+      if (presses >= order.length) return result(OUTCOME.UNKNOWN, { reason: `${field} not reached: ${this.state[field]}` });
+      if (!order.includes(this.state[field])) return result(OUTCOME.UNKNOWN, { reason: `${field} unknown: ${this.state[field]}` });
+      const step = await this.pressAndRead(key);
+      if (!step.ok) return result(OUTCOME.UNKNOWN, { reason: step.reason });
+    }
+    return result(OUTCOME.CONFIRMED);
+  }
+
+  /** "Next" on a cyclic key: one press, the status read-back must show the next value. */
+  async cycleNext(field, key, order) {
+    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    const index = order.indexOf(this.state[field]);
+    if (index < 0) return result(OUTCOME.UNKNOWN, { reason: `${field} unknown: ${this.state[field]}` });
+    const target = order[(index + 1) % order.length];
+    const step = await this.pressAndRead(key);
+    if (!step.ok) return result(OUTCOME.UNKNOWN, { reason: step.reason });
+    if (this.state[field] === target) return result(OUTCOME.CONFIRMED);
+    return result(OUTCOME.UNKNOWN, { reason: `${field} is ${this.state[field]}, not ${target}` });
+  }
+
+  /** TUNE needs STANDBY (third-party observation). The echo is all the status string can prove. */
+  async startTune() {
+    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    if (this.state.mode !== MODE.STANDBY) return result(OUTCOME.FAILED, { reason: 'TUNE needs the amplifier in STANDBY' });
+    try {
+      await this.press(KEYS.TUNE);
+    } catch (e) {
+      return result(OUTCOME.UNKNOWN, { reason: e.message });
+    }
+    return result(OUTCOME.ACCEPTED, { reason: 'TUNE key echoed; the tuning state is on the amplifier display' });
+  }
+
+  async setBacklight(on) {
+    try {
+      await this.press(on ? KEYS.BACKLIGHT_ON : KEYS.BACKLIGHT_OFF);
+    } catch (e) {
+      return result(OUTCOME.UNKNOWN, { reason: e.message });
+    }
+    return result(OUTCOME.ACCEPTED, { reason: 'backlight key echoed; the status string has no field for it' });
+  }
+
+  async powerOff() {
+    try {
+      await this.press(KEYS.POWER_OFF);
+    } catch (e) {
+      return result(OUTCOME.UNKNOWN, { reason: e.message });
+    }
+    return result(OUTCOME.ACCEPTED, { reason: 'SWITCH OFF key echoed; the amplifier stops answering' });
+  }
+
+  /**
+   * Remote-on pulse on a control line of the transport (DTR/RTS). Line and level come from the
+   * configuration; they are NOT measured on a 2K-FA yet (~/knowledge/proto/spe-expert.md, open question).
+   * Confirmed when the amplifier answers a status request again.
+   */
+  async powerOn() {
+    if (!this.remoteOn) return result(OUTCOME.NOT_SUPPORTED, { reason: 'no remote-on line configured' });
+    if (typeof this.transport.setLine !== 'function') {
+      return result(OUTCOME.FAILED, { reason: 'the transport cannot drive a control line' });
+    }
+    const { line, activeLevel, pulseMs } = this.remoteOn;
+    await this.transport.setLine(line, activeLevel);
+    await this.sleep(pulseMs);
+    await this.transport.setLine(line, !activeLevel);
+    const attempts = Math.max(1, Math.ceil(this.powerOnTimeoutMs / (this.pollIntervalMs + this.statusTimeoutMs)));
+    for (let i = 0; i < attempts; i += 1) {
+      await this.sleep(this.pollIntervalMs);
+      if (await this.syncState()) return result(OUTCOME.CONFIRMED);
+    }
+    return result(OUTCOME.UNKNOWN, { reason: 'no answer after the remote-on pulse' });
+  }
+}
+
+module.exports = { SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER, DEFAULT_TIMERS };

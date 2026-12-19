@@ -7,8 +7,8 @@
 | 0 | Knowledge: SPE Programmer's Guide + PGXL API doc in `~/knowledge` (`proto/spe-expert.md`, `proto/powergenius-xl.md`, commit 6d642c1, pushed). OpsLog capture: the user records a session on the other PC and provides the log | done except capture |
 | 1 | Repo scaffold: git, package.json, CLAUDE.md, context, stack node-tool, tests green, coverage gate, gen_context, `gh repo create dm5xx/paxx --public` | done (public repo live) |
 | 2 | Core: model, capabilities, generic commands, outcomes, AmplifierService, BridgeRouter + tests | done |
-| 3 | SPE Expert driver: frame codec, status CSV parser, key table, key sequencer (absolute -> relative keys with read-back), link state machine, simulated SPE amplifier, remote-on (DTR/RTS, line/polarity to measure) | open |
-| 4 | Local server, HTTP API (/api/v1/state, /commands, SSE), config with schemaVersion + migrations, front-panel UI (English), Electron shell, Playwright tests, manual chapter + scripted screenshots | open |
+| 3 | SPE Expert driver: frame codec, status CSV parser, key table, key sequencer (absolute -> relative keys with read-back), link state machine, simulated SPE amplifier, remote-on (DTR/RTS, line/polarity to measure) | done (remote-on configurable, not verified on hardware) |
+| 4 | Local server, HTTP API (/api/v1/state, /commands, SSE), config with schemaVersion + migrations, front-panel UI (English), Electron shell, Playwright tests, manual chapter + scripted screenshots | next (UI needs the front-panel reference) |
 | 5 | PGXL LAN emulation: TCP 9008 (banner, C/R/S), command map, status formatter with units, reply policy table, OpsLog replay fixtures, node-red as second client | open |
 | 6 | PGXL USB emulation - scope not fixed yet: the user collects information / logs. No USB command channel is documented for the PGXL | open |
 | 7 | Extensibility proof: second driver (e.g. OM Power) + second endpoint | open |
@@ -48,3 +48,8 @@
   phase 2 core (model/commands/capabilities/state/conditions, AmplifierService, BridgeRouter, 31 tests, 100 % lines).
   Band code mapping (00=160m .. 11=4m) added to the knowledge entry from FtlC-ian/expert-amp-server (MIT, observed).
   Next: phase 3 SPE Expert driver - frame codec, status CSV parser, key table, key sequencer, simulated amplifier.
+- 2026-12-19: phase 3 SPE Expert driver done: keys.js, frames.js (encoder, AmpFrameDecoder with ACK/STATUS/DISPLAY
+  and resync, HostFrameDecoder), status.js (67-byte CSV, both layouts, band codes, warnings/alarms), SpeExpertDriver
+  (poll, link, echo wait, absolute commands as key sequences with status read-back, tune standby rule, power.off,
+  remote-on pulse), SpeSimulator (byte-level). 66 tests, drivers 99 % lines / 92 % branches. Gotcha found: a
+  property named `off` on an EventEmitter shadows EventEmitter#off - the simulator flag is `poweredOff`.

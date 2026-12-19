@@ -43,6 +43,23 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `emptyState`, `copyState`
   exports: `{ MODE, LINK, emptyState, copyState };`
 
+### src/drivers/spe-expert/
+
+- SpeExpertDriver.js (422)
+  decl: `capabilitiesFor`, `SpeExpertDriver`
+  exports: `{ SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER, DEFAULT_TIMERS };`
+- SpeSimulator.js (180)
+  decl: `formatStatusPayload`, `SpeSimulator`
+  exports: `{ SpeSimulator, formatStatusPayload, POWER_CYCLE };`
+- frames.js (156)
+  decl: `sumBytes`, `encodeHostFrame`, `encodeKey`, `trailingSync`, `AmpFrameDecoder`, `HostFrameDecoder`
+  exports: `{`
+- keys.js (35)
+  exports: `{ KEYS, KEY_NAMES };`
+- status.js (145)
+  decl: `speBandMetres`, `speBandCode`, `splitStatusFields`, `num`, `parseStatus`, `toGenericState`
+  exports: `{`
+
 ### src/server/
 
 - ApiRoutes.js (26)
@@ -88,19 +105,57 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - http-server.test.js (118)
   decl: `makePublic`, `startServer`, `rawGet`
 - model.test.js (47)
+- spe-driver-faults.test.js (89)
+- spe-driver-power.test.js (77)
+- spe-driver-transport.test.js (68)
+- spe-driver.test.js (127)
+  decl: `waitFor`, `setup`
+- spe-frames.test.js (106)
+  decl: `statusFrame`
+- spe-helpers.js (43)
+  decl: `waitFor`, `setup`, `framedStatus`
+  exports: `{ FAST, waitFor, setup, framedStatus };`
+- spe-status.test.js (131)
 
 ### Constants
 
 - ALARM_IDS = Object.freeze(Object.values(ALARMS))  (src/core/model/conditions.js)
 - API_VERSION = 1  (src/server/ApiRoutes.js)
+- ATU_BY_CHAR = Object.freeze({ a: 'on', b: 'bypass', t: 'tunable' })  (src/drivers/spe-expert/status.js)
+- BAND_CODES = Object.freeze(Object.fromEntries(Object.entries(SPE_BAND_METRES).map(([code, ...  (src/drivers/spe-expert/status.js)
 - BAND_METRES = Object.freeze([160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4])  (src/core/model/commands.js)
 - COMMAND_TYPES = Object.freeze(Object.values(TYPES))  (src/core/model/commands.js)
 - DAY_MS = 24 * 60 * 60 * 1000  (electron/main.js)
 - DIRECTIONS = Object.freeze(['up', 'down'])  (src/core/model/commands.js)
+- DISPLAY_FRAME_BYTES = 371  (src/drivers/spe-expert/frames.js)
+- ECHO_TIMEOUT_MS = 1000  (src/drivers/spe-expert/SpeExpertDriver.js)
+- FAIL_LIMIT = 3  (src/drivers/spe-expert/SpeExpertDriver.js)
+- FAST = { pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs...  (test/spe-driver.test.js)
+- FAST = { pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs...  (test/spe-helpers.js)
+- FIELD_COUNT = 19  (src/drivers/spe-expert/status.js)
 - FILE_FLOOR = 60  (tools/coverage-gate.js)
+- GUIDE_CSV = 'C,20K,S,R,x,1,00,1a,0r,L,0000, 0.00, 0.00, 0.0, 0.0,033,000,000,N,N'  (test/spe-status.test.js)
+- KEY_NAMES = Object.freeze(Object.fromEntries(Object.entries(KEYS).map(([name, code]) => [...  (src/drivers/spe-expert/keys.js)
 - MAX_ANTENNAS = 6  (src/core/model/commands.js)
 - MAX_INPUTS = 2  (src/core/model/commands.js)
+- MODEL_BY_ID = Object.freeze({ '20K': '2K-FA', '13K': '1.3K-FA' })  (src/drivers/spe-expert/status.js)
 - PHASES = Object.freeze(Object.values(OUTCOME))  (src/core/model/outcomes.js)
+- POLL_INTERVAL_MS = 500  (src/drivers/spe-expert/SpeExpertDriver.js)
+- POWER_CYCLE = Object.freeze(['L', 'M', 'H'])  (src/drivers/spe-expert/SpeSimulator.js)
 - POWER_LEVELS = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/core/model/commands.js)
+- POWER_LEVELS = Object.freeze({ L: 'LOW', M: 'MID', H: 'HIGH' })  (src/drivers/spe-expert/status.js)
+- POWER_ON_TIMEOUT_MS = 15000  (src/drivers/spe-expert/SpeExpertDriver.js)
+- POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/drivers/spe-expert/SpeExpertDriver.js)
 - PUBLIC_DIR = path.join(__dirname, '..', '..', 'public')  (src/app/App.js)
+- REMOTE_ON = { line: 'dtr', activeLevel: true, pulseMs: 5 }  (test/spe-driver-power.test.js)
+- STATUS_LENGTH = 67  (src/drivers/spe-expert/status.js)
+- STATUS_PAYLOAD_BYTES = 67  (src/drivers/spe-expert/frames.js)
+- STATUS_TIMEOUT_MS = 1500  (src/drivers/spe-expert/SpeExpertDriver.js)
+- SYNC_AMP = 0xaa  (src/drivers/spe-expert/frames.js)
+- SYNC_AMP_BYTES = Buffer.from([SYNC_AMP, SYNC_AMP, SYNC_AMP])  (src/drivers/spe-expert/frames.js)
+- SYNC_HOST = 0x55  (src/drivers/spe-expert/frames.js)
+- SYNC_HOST_BYTES = Buffer.from([SYNC_HOST, SYNC_HOST, SYNC_HOST])  (src/drivers/spe-expert/frames.js)
+- TYPE_ACK = 0x01  (src/drivers/spe-expert/frames.js)
+- TYPE_DISPLAY = 0x6a  (src/drivers/spe-expert/frames.js)
+- TYPE_STATUS = 0x43  (src/drivers/spe-expert/frames.js)
 - WARNING_IDS = Object.freeze(Object.values(WARNINGS))  (src/core/model/conditions.js)
