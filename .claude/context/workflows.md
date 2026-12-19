@@ -8,6 +8,7 @@
 | Probe the real SPE (read only) | `node tools/spe-probe.js COM5 5` | opens with DTR/RTS low, only sends the STATUS key (0x90), prints the decoded state |
 | Probe on the station PC | `tools\probe\spe-probe.cmd -List`, then `tools\probe\spe-probe.cmd COM3 10 > spe-probe.log` | PowerShell, no install needed; writes RX hex lines; copy the folder |
 | Decode a probe log | `node tools/spe-replay.js spe-probe.log` | same frame decoder and status parser as the driver |
+| Capture an OpsLog PGXL session on the station PC | `tools\probe\pgxl-probe.cmd 120 9008 pgxl-probe.log` | listens on TCP 9008, pretends to be a PGXL (banner V3.9.9, replies R<seq>|0|...), logs RX/TX with ms |
 | Run app | `npm run app` | Electron; data in `%APPDATA%/Paxx` |
 | Unit tests | `npm test` | node --test + coverage gate + code-index check |
 | Fast tests | `npm run test:fast` | no coverage, no index check |

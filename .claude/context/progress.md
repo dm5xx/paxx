@@ -70,6 +70,13 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: user: OpsLog currently drives the Expert over a COM port (so that port is busy while OpsLog
+  runs; for the SPE probe disconnect the amp in OpsLog or switch OpsLog's amp to PGXL). Built the portable
+  PGXL capture probe: `tools/probe/pgxl-probe.ps1/.cmd` - listens on TCP 9008, banner `V3.9.9\r\n`, parses
+  `C<seq>|<cmd>\n` (bare LF, per the node-red client), replies `R<seq>|0|<message>` with placeholder status /
+  setup / ifconf / catradio / flexradio data, empty message for unknown commands; logs CONNECT/RX/TX/DISCONNECT
+  with ms and writes the log file live. Verified locally with a node TCP client (banner, status, setup read,
+  unknown command, disconnect). README section with the OpsLog steps; zip repacked.
 - 2026-12-19: user can only carry software to the other PC and send a log back (the SPE is not on this PC).
   Built the portable probe kit: `tools/probe/spe-probe.ps1` + `spe-probe.cmd` (PowerShell, no install, DTR/RTS
   low, STATUS key only, RX hex lines; `-List` shows the COM ports), `tools/probe/README.md`, and
