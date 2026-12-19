@@ -5,37 +5,28 @@ const { KEYS } = require('./keys');
 const { parseStatus, MODEL_BY_ID } = require('./status');
 
 /**
- * Probes one serial port for an SPE amplifier: opens it (115200 8N1, DTR/RTS low - the remote-on lines are
- * not pulsed), sends the STATUS key and waits for one valid status frame. Resolves with the model
- * ('2K-FA', '1.3K-FA', ...) or null (no answer, other device, port busy).
+ * Probes one transport for an SPE amplifier: opens it (the transports open with DTR/RTS low - the
+ * remote-on lines are not pulsed), sends the STATUS key and waits for one valid status frame.
+ * Resolves with the model ('2K-FA', '1.3K-FA', ...) or null (no answer, other device, port busy).
+ * @param {{open: Function, close: Function, write: Function, on: Function}} transport
+ * @param {number} timeoutMs  time for an answer once the port is open
  * @returns {Promise<string|null>}
  */
-function probePort(SerialPort, portPath, timeoutMs) {
+function probeTransport(transport, timeoutMs) {
   return new Promise((resolve) => {
-    let port;
-    try {
-      port = new SerialPort({
-        path: portPath, baudRate: 115200, dataBits: 8, stopBits: 1, parity: 'none', autoOpen: false,
-      });
-    } catch {
-      resolve(null);
-      return;
-    }
     let done = false;
     let timer = null;
     const finish = (model) => {
       if (done) return;
       done = true;
       if (timer) clearTimeout(timer);
-      try {
-        port.close(() => resolve(model));
-      } catch {
-        resolve(model);
-      }
+      Promise.resolve()
+        .then(() => transport.close())
+        .catch(() => {})
+        .then(() => resolve(model));
     };
-    timer = setTimeout(() => finish(null), timeoutMs);
     const decoder = new AmpFrameDecoder();
-    port.on('data', (chunk) => {
+    transport.on('data', (chunk) => {
       if (done) return;
       for (const frame of decoder.push(chunk)) {
         if (frame.type !== 'status') continue;
@@ -48,34 +39,44 @@ function probePort(SerialPort, portPath, timeoutMs) {
         return;
       }
     });
-    port.on('error', () => finish(null));
-    port.open((err) => {
-      if (err) {
-        finish(null);
-        return;
-      }
-      port.set({ dtr: false, rts: false }, () => {
-        if (!done) port.write(encodeKey(KEYS.STATUS), () => {});
-      });
-    });
+    transport.on('error', () => finish(null));
+    Promise.resolve()
+      .then(() => transport.open())
+      .then(() => {
+        if (done) return;
+        timer = setTimeout(() => finish(null), timeoutMs);
+        Promise.resolve()
+          .then(() => transport.write(encodeKey(KEYS.STATUS)))
+          .catch(() => finish(null));
+      })
+      .catch(() => finish(null));
   });
 }
 
 /**
- * Looks for SPE amplifiers on all serial ports of this computer.
- * @param {{SerialPort?: Function, list?: Function, timeoutMs?: number}} [options]
- *   SerialPort: class (default: the serialport package), list: port lister (default: SerialPort.list())
+ * Looks for SPE amplifiers on all serial ports of this computer. The probes run in parallel; every port
+ * gets its own transport (and, with the serial helper, its own process).
+ * @param {{makeTransport: (path: string) => object, list: Function, timeoutMs?: number}} options
+ *   makeTransport builds the transport for a port (SerialPortTransport in tests, SerialHelperTransport
+ *   in the app), list returns the serial ports of this computer
  * @returns {Promise<{path: string, model: string, manufacturer?: string}[]>}
  */
-async function scanSpePorts({ SerialPort = null, list = null, timeoutMs = 800 } = {}) {
-  const PortClass = SerialPort || require('serialport').SerialPort;
-  const ports = await (list ? list() : PortClass.list());
-  const found = [];
-  for (const port of ports) {
-    const model = await probePort(PortClass, port.path, timeoutMs);
-    if (model) found.push({ path: port.path, model, manufacturer: port.manufacturer || undefined });
-  }
-  return found;
+async function scanSpePorts({ makeTransport, list, timeoutMs = 800 } = {}) {
+  if (typeof makeTransport !== 'function') throw new Error('makeTransport is required');
+  if (typeof list !== 'function') throw new Error('list is required');
+  const ports = await list();
+  const results = await Promise.all(ports.map(async (port) => {
+    let transport;
+    try {
+      transport = makeTransport(port.path);
+    } catch {
+      return null;
+    }
+    if (!transport) return null;
+    const model = await probeTransport(transport, timeoutMs);
+    return model ? { path: port.path, model, manufacturer: port.manufacturer || undefined } : null;
+  }));
+  return results.filter(Boolean);
 }
 
-module.exports = { scanSpePorts, probePort };
+module.exports = { scanSpePorts, probeTransport };

@@ -123,7 +123,7 @@ test('POST /api/v1/commands drives the amplifier and answers the outcome', async
 });
 
 test('a slow command answers accepted at once and the outcome follows as an SSE command event', async () => {
-  const { app, base } = await startApp({ earlyReplyMs: 0 });
+  const { app, base } = await startApp({ earlyReplyMs: 0, simulatorLatencyMs: 40 });
   const events = await openEvents(base);
   try {
     await waitForState(base, (b) => b.link === 'connected');

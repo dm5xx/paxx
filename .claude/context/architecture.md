@@ -15,7 +15,7 @@ src/drivers/        amplifier protocols behind the IAmplifierDriver port: spe-ex
                     parser, key sequencer, driver, remote-on), later om-power/, power-genius/
 src/endpoints/      exposed protocols behind their own ports: pgxl/ (TCP 9008 server, command map, status
                     formatter, reply policy, UDP discovery), later others
-src/adapters/       I/O: SerialPortTransport, TcpClientTransport, JsonFileStore, clock/timer
+src/adapters/       I/O: SerialPortTransport, SerialHelperTransport (+ resources/SerialHelper.exe), TcpClientTransport, JsonFileStore, clock/timer
 electron/main.js    Electron shell: starts the server in the main process, window loads http://127.0.0.1:<port>
 ```
 
@@ -90,12 +90,16 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
     [2C] CRLF, DISPLAY 0x6A 371 bytes skipped, resync), HostFrameDecoder (for the simulator/tests).
   - `status.js` parseStatus (19 CSV fields, layouts `C,...` and `,...,`), toGenericState, band code <-> metres.
   - `SpeExpertDriver.js` capabilitiesFor (2K-FA / 1.3K-FA; powerOn only with remoteOn), transport port (open/close/
-    write/data/close/error/setLine), status poll ~2/s, link state (FAIL_LIMIT = 3 misses), key echo wait,
-    absolute commands as key sequences with status read-back (setOperate, setBand via BAND +/- steps, cycleTo /
-    cycleNext for antenna, input, power level; tune needs STANDBY; backlight/powerOff on echo = ACCEPTED; powerOn =
-    remote-on pulse then wait for a status). Lost echo or missing status = UNKNOWN.
+    write/data/close/error/setLine), status poll ~2/s (single-flight: `pollPending`), link state (FAIL_LIMIT = 3
+    misses), key echo wait, absolute commands as key sequences with status read-back (setOperate, setBand via
+    BAND +/- steps, cycleTo / cycleNext for antenna, input, power level; tune needs STANDBY; backlight/powerOff on
+    echo = ACCEPTED; powerOn = remote-on pulse then wait for a status). Lost echo or missing status = UNKNOWN.
+    Robustness for a real link (2026-12-19): `ensureStatus()` retries a lost status answer (STATUS_TRIES = 2,
+    statusTimeoutMs 1000), `pressAndRead(key, { verify })` reads once more when the state still looks like before
+    the key, and a transport `close` starts `scheduleReconnect()` (reconnectMs = 2000: open the transport again,
+    restart the poll, back to CONNECTED). `handleClose` during stop() does not reconnect (`stopping` flag).
   - `SpeSimulator.js` byte-level amplifier stand-in and transport (ACK echo, 67-byte status, POWER_OFF silence,
-    ignoreKeys/stuckKeys/remoteOn hooks).
+    ignoreKeys/stuckKeys/remoteOn/latencyMs hooks).
 - `src/app/App.js`: createApp -> start/close. `src/index.js` standalone entry, `electron/main.js` shell.
 - Tests: harness/model/service/router + frames/status/driver/simulator tests (66); coverage gate
   `tools/coverage-gate.js`; code index `tools/gen_context.py`.
@@ -124,6 +128,33 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
   LOW and leaves them (no pulse when opening); `setLine()` exists for an explicit `power.on` (not configured
   yet: `remoteOn` stays null, so capability powerOn is false and the ON key is disabled).
 - `src/index.js`: env `PAXX_AMPLIFIER` (simulator | serial | none) and `PAXX_SERIAL_PORT`.
+
+## Serial path on Windows: the serial helper (2026-12-19)
+
+Measured on a real 2K-FA (COM7, FTDI FT232R, Windows): the Node `serialport` addon (11/12/13, Node 24/26 and
+Electron) got the answers late and split - a status frame arrived only at the next write or on close, or only
+its last 14 bytes; pressing OPERATE therefore ended in `unknown` (echo/status waiters timed out). The same
+port answered the PowerShell probe cleanly (30 ms - 110 ms per status request). The link itself is lossy: even
+the probe lost frame heads in about one of ten requests and once reported "device not functioning" (on 19200
+the frames came in 2 Read chunks, complete until a device error).
+
+- `tools/serial-helper/SerialHelper.cs` -> `resources/SerialHelper.exe` (built by `tools\serial-helper\build.cmd`
+  with the csc.exe of the .NET Framework 4.x; 6.6 KB, committed). Owns one COM port via `System.IO.Ports.
+  SerialPort` (8N1, Handshake.None, DTR/RTS low) and bridges it over stdin/stdout: helper -> host `OPENED |
+  RX <hex> | ERR <text> | CLOSED`, host -> helper `TX <hex> | DTR 0|1 | RTS 0|1 | Q`. Reads by polling
+  `BytesToRead` + `Read` (same pattern as the probe; a blocking Read lost bytes on this FTDI port).
+- `src/adapters/SerialHelperTransport.js`: same port as SerialPortTransport (open/close/write/setLine + events
+  data/close/error). `open()` spawns the helper (resolves at OPENED, rejects with the ERR text, openTimeoutMs
+  8000), `close()` sends `Q` and kills the helper after closeTimeoutMs (1500) when it ignores it. Helper path:
+  `resources/SerialHelper.exe` in the sources, `app.asar.unpacked/resources/SerialHelper.exe` in the packaged
+  app (`asarUnpack` in package.json).
+- App: `makeTransport(portPath)` = SerialPortTransport over an injected `serialPortClass` (tests) or the
+  SerialHelperTransport (real runs); used for the amplifiers and for the scan.
+- `src/drivers/spe-expert/SpeScanner.js`: `probeTransport(transport, timeoutMs)` (open, STATUS key, first valid
+  status frame, close) and `scanSpePorts({ makeTransport, list, timeoutMs = 800 })` (ports probed in parallel,
+  one transport/process per port). The timeout counts after the port is open (helper startup can be slow).
+- `tools/spe-diag.js <COMx> [operate] [baud] [gapMs] [noset]`: raw-ASCII diagnostic (timestamps, hex, decoded
+  frames); `operate` toggles the OPERATE key twice.
 - `tools/spe-probe.js <COMx> [seconds]`: read-only probe of a real amplifier - opens the port with DTR/RTS
   low, polls only the STATUS key (0x90) and prints the decoded state; changes nothing.
 - `src/core/amp/AmplifierService.js`: an unchanged state only moves `updatedAt`, no `state` event (keeps the SSE
@@ -163,8 +194,9 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
   model}], combined, pgxl: {enabled, port (0 = any free), host} }`; `normalizeConfig` validates and reports
   all issues; `migrate` refuses newer schemas (STEPS table for future migrations); ConfigStore load/save via
   IStore. `src/adapters/JsonFileStore.js` = atomic JSON file store + MemoryStore for tests.
-- `src/drivers/spe-expert/SpeScanner.js`: `probePort` (opens 115200 8N1, DTR/RTS low, sends STATUS key, waits
-  for a valid status frame) and `scanSpePorts` over `SerialPort.list()`.
+- `src/drivers/spe-expert/SpeScanner.js`: `probeTransport` (opens 115200 8N1 DTR/RTS low, sends STATUS key,
+  waits for a valid status frame) and `scanSpePorts({ makeTransport, list })` over `SerialPort.list()` (the
+  helper transport in the real app, see "Serial path on Windows").
 - `src/core/amp/GroupAmplifierService.js`: several AmplifierServices as one target (`combined`): same
   interface as AmplifierService; execute on all members in parallel, outcomes combined (CONFIRMED if all
   confirmed, else first non-success with joined reasons); snapshot aggregated (watts/amps summed,

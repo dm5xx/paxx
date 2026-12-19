@@ -53,11 +53,13 @@ function formatStatusPayload(amp) {
 class SpeSimulator extends EventEmitter {
   /**
    * @param {{id?: string, maxBandIndex?: number, antennas?: number, inputs?: number, mode?: string,
-   *          bandIndex?: number, ignoreKeys?: number[], stuckKeys?: number[],
+   *          bandIndex?: number, ignoreKeys?: number[], stuckKeys?: number[], latencyMs?: number,
    *          remoteOn?: {line: string, activeLevel: boolean} | null}} [options]
+   *   latencyMs: artificial answer delay (0 = next event loop turn)
    */
   constructor(options = {}) {
     super();
+    this.latencyMs = options.latencyMs ?? 0;
     this.id = options.id || '20K';
     this.maxBandIndex = options.maxBandIndex ?? (this.id === '13K' ? 11 : 10);
     this.antennas = options.antennas ?? (this.id === '13K' ? 4 : 6);
@@ -171,8 +173,12 @@ class SpeSimulator extends EventEmitter {
     ]);
   }
 
-  /** Answers asynchronously, like a real serial port. */
+  /** Answers asynchronously, like a real serial port (latencyMs adds an artificial answer delay). */
   send(buffer) {
+    if (this.latencyMs > 0) {
+      setTimeout(() => this.emit('data', buffer), this.latencyMs);
+      return;
+    }
     setImmediate(() => this.emit('data', buffer));
   }
 }

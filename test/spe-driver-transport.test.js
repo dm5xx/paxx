@@ -4,8 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { KEYS } = require('../src/drivers/spe-expert/keys');
 const { OUTCOME } = require('../src/core/model/outcomes');
+const { TYPES } = require('../src/core/model/commands');
 const { LINK } = require('../src/core/model/state');
-const { setup, waitFor, framedStatus } = require('./spe-helpers');
+const { SpeExpertDriver } = require('../src/drivers/spe-expert/SpeExpertDriver');
+const { SpeSimulator } = require('../src/drivers/spe-expert/SpeSimulator');
+const { setup, waitFor, framedStatus, FAST } = require('./spe-helpers');
 
 test('broken frames are logged and ignored; unknown commands answer NOT_SUPPORTED', async () => {
   const { driver, sim, logs } = await setup();
@@ -62,6 +65,45 @@ test('a rejected write is logged, not thrown', async () => {
   try {
     sim.write = () => Promise.reject(new Error('write down'));
     await waitFor(() => logs.includes('write failed: write down'));
+  } finally {
+    await driver.stop();
+  }
+});
+
+test('one lost status answer does not turn a command into UNKNOWN (status retry)', async () => {
+  const sim = new SpeSimulator();
+  const driver = new SpeExpertDriver({ transport: sim, ...FAST, pollIntervalMs: 5000, log: () => {} });
+  try {
+    await driver.start();
+    await waitFor(() => driver.link === LINK.CONNECTED);
+    sim.ignoreKeys.add(KEYS.STATUS);
+    const pending = driver.execute({ type: TYPES.OPERATE_SET, operate: true });
+    await waitFor(() => sim.keysReceived.filter((k) => k === KEYS.STATUS).length >= 2);
+    sim.ignoreKeys.delete(KEYS.STATUS); // the first request is already lost; the retry will be answered
+    const res = await pending;
+    assert.equal(res.phase, OUTCOME.CONFIRMED);
+    assert.equal(sim.amp.mode, 'O');
+  } finally {
+    await driver.stop();
+  }
+});
+
+test('after a transport close the driver reopens the transport and the link returns', async () => {
+  const { driver, sim, logs } = await setup({}, { reconnectMs: 5 });
+  try {
+    let failures = 1;
+    const realOpen = sim.open.bind(sim);
+    sim.open = () => {
+      if (failures > 0) {
+        failures -= 1;
+        return Promise.reject(new Error('port busy'));
+      }
+      return realOpen();
+    };
+    await sim.close();
+    await waitFor(() => driver.link === LINK.CONNECTED);
+    assert.ok(logs.includes('transport reopen failed: port busy'));
+    assert.ok(logs.includes('transport reopened'));
   } finally {
     await driver.stop();
   }

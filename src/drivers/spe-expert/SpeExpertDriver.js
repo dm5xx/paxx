@@ -12,9 +12,11 @@ const { DEFAULT_TIMERS } = require('../../core/timers');
 const POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH']);
 const POLL_INTERVAL_MS = 500; // about twice per second (third-party observation)
 const ECHO_TIMEOUT_MS = 1000;
-const STATUS_TIMEOUT_MS = 1500;
+const STATUS_TIMEOUT_MS = 1000;
 const POWER_ON_TIMEOUT_MS = 15000;
 const FAIL_LIMIT = 3; // unanswered status requests in a row before the link counts as disconnected
+const RECONNECT_MS = 2000; // delay before a reopened transport after the link dropped (USB hiccup)
+const STATUS_TRIES = 2; // status requests tried before a command gives up
 
 /** What the two models can do, from the Application Programmer's Guide p. 7-9. */
 const BASE_CAPABILITIES = Object.freeze({
@@ -58,12 +60,12 @@ class SpeExpertDriver extends EventEmitter {
   /**
    * @param {{transport: object, model?: string, remoteOn?: {line: 'dtr'|'rts', activeLevel: boolean, pulseMs: number}|null,
    *          pollIntervalMs?: number, echoTimeoutMs?: number, statusTimeoutMs?: number, powerOnTimeoutMs?: number,
-   *          timers?: object, log?: Function}} options
+   *          reconnectMs?: number, timers?: object, log?: Function}} options
    */
   constructor({
     transport, model = '2K-FA', remoteOn = null, pollIntervalMs = POLL_INTERVAL_MS,
     echoTimeoutMs = ECHO_TIMEOUT_MS, statusTimeoutMs = STATUS_TIMEOUT_MS, powerOnTimeoutMs = POWER_ON_TIMEOUT_MS,
-    timers = DEFAULT_TIMERS, log = () => {},
+    reconnectMs = RECONNECT_MS, timers = DEFAULT_TIMERS, log = () => {},
   } = {}) {
     super();
     if (!transport) throw new Error('transport is required');
@@ -75,6 +77,7 @@ class SpeExpertDriver extends EventEmitter {
     this.echoTimeoutMs = echoTimeoutMs;
     this.statusTimeoutMs = statusTimeoutMs;
     this.powerOnTimeoutMs = powerOnTimeoutMs;
+    this.reconnectMs = reconnectMs;
     this.timers = timers;
     this.log = log;
     this.decoder = new AmpFrameDecoder();
@@ -86,6 +89,9 @@ class SpeExpertDriver extends EventEmitter {
     this.statusWaiter = null;
     this.statusFailures = 0;
     this.pollTimer = null;
+    this.pollPending = false;
+    this.reconnectTimer = null;
+    this.stopping = false;
     this.started = false;
     this.onData = (chunk) => this.handleData(chunk);
     this.onClose = () => this.handleClose();
@@ -97,19 +103,30 @@ class SpeExpertDriver extends EventEmitter {
     if (this.started) return;
     if (typeof this.transport.open === 'function') await this.transport.open();
     this.started = true;
+    this.stopping = false;
     this.transport.on('data', this.onData);
     this.transport.on('close', this.onClose);
     this.transport.on('error', this.onError);
+    this.startPolling();
+    this.poll();
+  }
+
+  /** Starts the status poll timer (about twice per second). */
+  startPolling() {
+    if (this.pollTimer) this.timers.clearInterval(this.pollTimer);
     this.pollTimer = this.timers.setInterval(() => this.poll(), this.pollIntervalMs);
     if (this.pollTimer && typeof this.pollTimer.unref === 'function') this.pollTimer.unref();
-    this.poll();
   }
 
   /** Stops the poll, detaches from the transport and closes it. */
   async stop() {
     this.started = false;
+    this.stopping = true;
     if (this.pollTimer) this.timers.clearInterval(this.pollTimer);
     this.pollTimer = null;
+    if (this.reconnectTimer) this.timers.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.pollPending = false;
     if (typeof this.transport.off === 'function') {
       this.transport.off('data', this.onData);
       this.transport.off('close', this.onClose);
@@ -128,8 +145,11 @@ class SpeExpertDriver extends EventEmitter {
   }
 
   poll() {
-    if (!this.started) return;
-    this.enqueue(() => this.syncState());
+    if (!this.started || this.pollPending) return;
+    this.pollPending = true;
+    this.enqueue(() => this.syncState()).then(() => {
+      this.pollPending = false;
+    });
   }
 
   /**
@@ -150,15 +170,53 @@ class SpeExpertDriver extends EventEmitter {
     }
   }
 
+  /**
+   * Status request with retries: the link can drop a single answer (seen on a real 2K-FA: about one in
+   * ten status requests stays unanswered, or loses its first bytes on the way). Commands use this
+   * before and after a key, so one lost answer does not turn a press into UNKNOWN.
+   */
+  async ensureStatus(attempts = STATUS_TRIES) {
+    for (let i = 0; i < attempts; i += 1) {
+      if (await this.syncState()) return true;
+    }
+    return false;
+  }
+
   setLink(link) {
     if (this.link === link) return;
     this.link = link;
     this.emit('link', link);
   }
 
+  /** Transport closed (USB unplugged, helper died): drop the poll and try to reopen it. */
   handleClose() {
     this.log('transport closed');
     this.setLink(LINK.DISCONNECTED);
+    if (this.started && !this.stopping) this.scheduleReconnect();
+  }
+
+  /** Tries to open the transport again (reconnectMs apart) after a lost link. */
+  scheduleReconnect() {
+    if (this.reconnectTimer) return;
+    if (this.pollTimer) this.timers.clearInterval(this.pollTimer);
+    this.pollTimer = null;
+    this.reconnectTimer = this.timers.setTimeout(() => {
+      this.reconnectTimer = null;
+      if (!this.started) return;
+      Promise.resolve()
+        .then(() => (typeof this.transport.open === 'function' ? this.transport.open() : null))
+        .then(() => {
+          if (!this.started) return;
+          this.log('transport reopened');
+          this.startPolling();
+          this.poll();
+        })
+        .catch((e) => {
+          this.log(`transport reopen failed: ${e.message}`);
+          this.scheduleReconnect();
+        });
+    }, this.reconnectMs);
+    if (this.reconnectTimer && typeof this.reconnectTimer.unref === 'function') this.reconnectTimer.unref();
   }
 
   handleData(chunk) {
@@ -291,31 +349,40 @@ class SpeExpertDriver extends EventEmitter {
     return Array.from({ length: this.capabilities.inputs }, (_, i) => i + 1);
   }
 
-  /** Presses a key (waits for the echo) and requests a fresh status. */
-  async pressAndRead(key) {
+  /**
+   * Presses a key (waits for the echo) and requests a fresh status. When `verify(state)` does not hold
+   * after that read, one more status is requested: a frame that was already on its way can still show
+   * the state before the key.
+   */
+  async pressAndRead(key, { verify = null } = {}) {
     try {
       await this.press(key);
     } catch (e) {
       return { ok: false, reason: e.message };
     }
-    if (!(await this.syncState())) return { ok: false, reason: 'no status after key' };
+    if (!(await this.ensureStatus())) return { ok: false, reason: 'no status after key' };
+    if (verify && !verify(this.state)) {
+      if (!(await this.syncState())) return { ok: false, reason: 'no status after key' };
+    }
     return { ok: true };
   }
 
   async setOperate(operate) {
     const want = operate ? MODE.OPERATE : MODE.STANDBY;
-    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    if (!(await this.ensureStatus())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
     if (this.state.mode === want) return result(OUTCOME.CONFIRMED);
-    const step = await this.pressAndRead(KEYS.OPERATE);
+    const step = await this.pressAndRead(KEYS.OPERATE, { verify: (s) => s.mode === want });
     if (!step.ok) return result(OUTCOME.UNKNOWN, { reason: step.reason });
     if (this.state.mode === want) return result(OUTCOME.CONFIRMED);
     return result(OUTCOME.UNKNOWN, { reason: `mode is ${this.state.mode}, not ${want}` });
   }
 
   async stepBand(direction) {
-    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    if (!(await this.ensureStatus())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
     const before = this.state.bandMetres;
-    const step = await this.pressAndRead(direction === 'up' ? KEYS.BAND_UP : KEYS.BAND_DOWN);
+    const step = await this.pressAndRead(direction === 'up' ? KEYS.BAND_UP : KEYS.BAND_DOWN, {
+      verify: (s) => s.bandMetres !== before,
+    });
     if (!step.ok) return result(OUTCOME.UNKNOWN, { reason: step.reason });
     if (this.state.bandMetres !== before) return result(OUTCOME.CONFIRMED);
     return result(OUTCOME.UNKNOWN, { reason: 'band did not change' });
@@ -326,7 +393,7 @@ class SpeExpertDriver extends EventEmitter {
     const order = this.capabilities.bands;
     const target = order.indexOf(metres);
     if (target < 0) return result(OUTCOME.NOT_SUPPORTED, { reason: `band ${metres} m is not in the band list` });
-    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    if (!(await this.ensureStatus())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
     while (this.state.bandMetres !== metres) {
       const from = order.indexOf(this.state.bandMetres);
       if (from < 0) return result(OUTCOME.UNKNOWN, { reason: `band unknown: ${this.state.bandMetres} m` });
@@ -339,11 +406,12 @@ class SpeExpertDriver extends EventEmitter {
   /** Absolute value on a cyclic key (antenna, input, power level): press and read back until it matches. */
   async cycleTo(field, key, target, order) {
     if (!order.includes(target)) return result(OUTCOME.NOT_SUPPORTED, { reason: `${field} ${target} is not available` });
-    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    if (!(await this.ensureStatus())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
     for (let presses = 0; this.state[field] !== target; presses += 1) {
       if (presses >= order.length) return result(OUTCOME.UNKNOWN, { reason: `${field} not reached: ${this.state[field]}` });
       if (!order.includes(this.state[field])) return result(OUTCOME.UNKNOWN, { reason: `${field} unknown: ${this.state[field]}` });
-      const step = await this.pressAndRead(key);
+      const before = this.state[field];
+      const step = await this.pressAndRead(key, { verify: (s) => s[field] !== before });
       if (!step.ok) return result(OUTCOME.UNKNOWN, { reason: step.reason });
     }
     return result(OUTCOME.CONFIRMED);
@@ -351,11 +419,11 @@ class SpeExpertDriver extends EventEmitter {
 
   /** "Next" on a cyclic key: one press, the status read-back must show the next value. */
   async cycleNext(field, key, order) {
-    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    if (!(await this.ensureStatus())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
     const index = order.indexOf(this.state[field]);
     if (index < 0) return result(OUTCOME.UNKNOWN, { reason: `${field} unknown: ${this.state[field]}` });
     const target = order[(index + 1) % order.length];
-    const step = await this.pressAndRead(key);
+    const step = await this.pressAndRead(key, { verify: (s) => s[field] === target });
     if (!step.ok) return result(OUTCOME.UNKNOWN, { reason: step.reason });
     if (this.state[field] === target) return result(OUTCOME.CONFIRMED);
     return result(OUTCOME.UNKNOWN, { reason: `${field} is ${this.state[field]}, not ${target}` });
@@ -363,7 +431,7 @@ class SpeExpertDriver extends EventEmitter {
 
   /** TUNE needs STANDBY (third-party observation). The echo is all the status string can prove. */
   async startTune() {
-    if (!(await this.syncState())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    if (!(await this.ensureStatus())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
     if (this.state.mode !== MODE.STANDBY) return result(OUTCOME.FAILED, { reason: 'TUNE needs the amplifier in STANDBY' });
     try {
       await this.press(KEYS.TUNE);

@@ -45,9 +45,13 @@
       "electron/**",
       "src/**",
       "public/**",
+      "resources/SerialHelper.exe",
       "docs/manual/**",
       "package.json",
       "LICENSE"
+    ],
+    "asarUnpack": [
+      "resources/SerialHelper.exe"
     ],
     "win": {
       "target": "nsis",

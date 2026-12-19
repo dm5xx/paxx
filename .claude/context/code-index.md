@@ -13,13 +13,16 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - JsonFileStore.js (57)
   decl: `JsonFileStore`, `MemoryStore`
   exports: `{ JsonFileStore, MemoryStore };`
+- SerialHelperTransport.js (199)
+  decl: `resolveHelperPath`, `SerialHelperTransport`
+  exports: `{ SerialHelperTransport, resolveHelperPath, HELPER_REL };`
 - SerialPortTransport.js (89)
   decl: `SerialPortTransport`
   exports: `{ SerialPortTransport };`
 
 ### src/app/
 
-- App.js (248)
+- App.js (262)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -71,13 +74,13 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/drivers/spe-expert/
 
-- SpeExpertDriver.js (417)
+- SpeExpertDriver.js (485)
   decl: `capabilitiesFor`, `SpeExpertDriver`
   exports: `{ SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER };`
-- SpeScanner.js (81)
-  decl: `probePort`, `scanSpePorts`
-  exports: `{ scanSpePorts, probePort };`
-- SpeSimulator.js (180)
+- SpeScanner.js (82)
+  decl: `probeTransport`, `scanSpePorts`
+  exports: `{ scanSpePorts, probeTransport };`
+- SpeSimulator.js (186)
   decl: `formatStatusPayload`, `SpeSimulator`
   exports: `{ SpeSimulator, formatStatusPayload, POWER_CYCLE };`
 - frames.js (156)
@@ -131,6 +134,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   exports: `{ parseLcov, evaluate, sourcesOf, GATES, FILE_FLOOR };`
 - gen_context.py (102)
   def: `read_lines`, `scan_js`, `scan_constants`, `main`
+- spe-diag.js (73)
+  decl: `stamp`, `hex`, `send`, `sleep`
 - spe-probe.js (31)
   decl: `main`
 - spe-replay.js (63)
@@ -154,6 +159,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - fake-driver.js (49)
   decl: `FakeDriver`
   exports: `{ FakeDriver, SPE_2K_FA_CAPABILITIES };`
+- fake-serial-helper.js (63)
+  decl: `argOf`, `log`, `out`
 - group-amplifier.test.js (107)
   decl: `makeGroup`
 - health.test.js (68)
@@ -170,13 +177,15 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   exports: `{ TestClient, waitState, startEndpoint, sleep };`
 - pgxl-replay.test.js (55)
   decl: `commandsOf`
-- scanner.test.js (69)
-  decl: `fakePortClass`
+- scanner.test.js (157)
+  decl: `fakePortClass`, `transportFor`
+- serial-helper-transport.test.js (147)
+  decl: `fakeTransport`, `readLog`
 - serial-transport.test.js (162)
   decl: `FakeSerialPort`
 - spe-driver-faults.test.js (89)
 - spe-driver-power.test.js (77)
-- spe-driver-transport.test.js (68)
+- spe-driver-transport.test.js (110)
 - spe-driver.test.js (127)
   decl: `waitFor`, `setup`
 - spe-frames.test.js (106)
@@ -205,11 +214,13 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - DISPLAY_FRAME_BYTES = 371  (src/drivers/spe-expert/frames.js)
 - ECHO_TIMEOUT_MS = 1000  (src/drivers/spe-expert/SpeExpertDriver.js)
 - FAIL_LIMIT = 3  (src/drivers/spe-expert/SpeExpertDriver.js)
+- FAKE_HELPER = path.join(__dirname, 'fake-serial-helper.js')  (test/serial-helper-transport.test.js)
 - FAST = { pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs...  (test/spe-driver.test.js)
 - FAST = { pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs...  (test/spe-helpers.js)
 - FIELD_COUNT = 19  (src/drivers/spe-expert/status.js)
 - FILE_FLOOR = 60  (tools/coverage-gate.js)
 - GUIDE_CSV = 'C,20K,S,R,x,1,00,1a,0r,L,0000, 0.00, 0.00, 0.0, 0.0,033,000,000,N,N'  (test/spe-status.test.js)
+- HELPER_REL = path.join('resources', 'SerialHelper.exe')  (src/adapters/SerialHelperTransport.js)
 - KEY_NAMES = Object.freeze(Object.fromEntries(Object.entries(KEYS).map(([name, code]) => [...  (src/drivers/spe-expert/keys.js)
 - MAINS_VOLTS = 230  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - MAX_ANTENNAS = 6  (src/core/model/commands.js)
@@ -228,6 +239,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/drivers/spe-expert/SpeExpertDriver.js)
 - PROTOCOL_VERSION = '3.9.9'  (src/endpoints/pgxl/PgxlServer.js)
 - PUBLIC_DIR = path.join(__dirname, '..', '..', 'public')  (src/app/App.js)
+- RECONNECT_MS = 2000  (src/drivers/spe-expert/SpeExpertDriver.js)
 - REMOTE_ON = { line: 'dtr', activeLevel: true, pulseMs: 5 }  (test/spe-driver-power.test.js)
 - RETRY_MS = 5000  (src/app/App.js)
 - SCHEMA_VERSION = 1  (src/core/config/ConfigStore.js)
@@ -237,7 +249,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - SSE_HEARTBEAT_MS = 15000  (src/server/ApiRoutes.js)
 - STATUS_LENGTH = 67  (src/drivers/spe-expert/status.js)
 - STATUS_PAYLOAD_BYTES = 67  (src/drivers/spe-expert/frames.js)
-- STATUS_TIMEOUT_MS = 1500  (src/drivers/spe-expert/SpeExpertDriver.js)
+- STATUS_TIMEOUT_MS = 1000  (src/drivers/spe-expert/SpeExpertDriver.js)
+- STATUS_TRIES = 2  (src/drivers/spe-expert/SpeExpertDriver.js)
 - STEPS = Object.freeze({})  (src/core/config/ConfigStore.js)
 - SUCCESS_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/amp/GroupAmplifierService.js)
 - SYNC_AMP = 0xaa  (src/drivers/spe-expert/frames.js)

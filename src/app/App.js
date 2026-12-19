@@ -12,6 +12,7 @@ const { SpeExpertDriver } = require('../drivers/spe-expert/SpeExpertDriver');
 const { SpeSimulator } = require('../drivers/spe-expert/SpeSimulator');
 const { scanSpePorts } = require('../drivers/spe-expert/SpeScanner');
 const { SerialPortTransport } = require('../adapters/SerialPortTransport');
+const { SerialHelperTransport } = require('../adapters/SerialHelperTransport');
 const { PgxlServer } = require('../endpoints/pgxl/PgxlServer');
 const { JsonFileStore, MemoryStore } = require('../adapters/JsonFileStore');
 
@@ -34,7 +35,7 @@ const RETRY_MS = 5000;
 function createApp({
   dataDir = null, publicDir = PUBLIC_DIR, log = () => {}, amplifier = null,
   serialPath = null, serialPortClass = null, pgxlPort = undefined, pgxlHost = undefined, pgxlEarlyReplyMs = 0,
-  serialPortLister = null, store = null, retryMs = RETRY_MS, earlyReplyMs = 150,
+  serialPortLister = null, store = null, retryMs = RETRY_MS, earlyReplyMs = 150, simulatorLatencyMs = 0,
 } = {}) {
   if (amplifier !== null && !AMPLIFIER_KINDS.includes(amplifier)) throw new Error(`unknown amplifier kind: ${amplifier}`);
   if (amplifier === 'serial' && !serialPath) throw new Error('amplifier "serial" needs a serial path (e.g. COM5)');
@@ -68,10 +69,20 @@ function createApp({
     }
   }
 
+  /**
+   * Transport for one serial port: the serial helper (resources/SerialHelper.exe, .NET SerialPort) in
+   * normal operation, or SerialPortTransport around an injected SerialPort class (tests).
+   */
+  function makeTransport(portPath) {
+    if (serialPortClass) return new SerialPortTransport({ path: portPath, log, SerialPort: serialPortClass });
+    return new SerialHelperTransport({ path: portPath, log });
+  }
+
   /** Looks for SPE amplifiers on the serial ports (read only: status key, DTR/RTS low). */
   async function scan() {
     try {
-      return await scanSpePorts({ SerialPort: serialPortClass || undefined, list: serialPortLister || undefined });
+      const list = serialPortLister || (() => require('serialport').SerialPort.list());
+      return await scanSpePorts({ makeTransport, list });
     } catch (e) {
       log(`scan failed: ${e.message}`);
       return [];
@@ -158,13 +169,16 @@ function createApp({
   function explicitSpec() {
     const amplifiers = [];
     if (amplifier === 'simulator') {
-      amplifiers.push({ id: 'spe', name: 'Simulator', model: '2K-FA', transport: () => new SpeSimulator() });
+      amplifiers.push({
+        id: 'spe', name: 'Simulator', model: '2K-FA',
+        transport: () => new SpeSimulator({ latencyMs: simulatorLatencyMs }),
+      });
     } else if (amplifier === 'serial') {
       amplifiers.push({
         id: 'spe',
         name: `SPE (${serialPath})`,
         model: '2K-FA',
-        transport: () => new SerialPortTransport({ path: serialPath, log, SerialPort: serialPortClass }),
+        transport: () => makeTransport(serialPath),
       });
     }
     const wantPgxl = pgxlPort !== undefined && pgxlPort !== null;
@@ -181,7 +195,7 @@ function createApp({
         id: amp.id,
         name: amp.name,
         model: amp.model,
-        transport: () => new SerialPortTransport({ path: amp.path, log, SerialPort: serialPortClass }),
+        transport: () => makeTransport(amp.path),
       })),
       combined: config.combined,
       pgxl: config.pgxl,

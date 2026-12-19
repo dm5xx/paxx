@@ -70,6 +70,20 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: user: "Operate gives unknown, the Expert is on COM7 here, test directly". Root cause found on
+  real hardware: the Node `serialport` addon (11/12/13, node 24/26, Electron) delivers FTDI answers late and
+  split on Windows (status frame only at the next write/on close, or only its 14-byte tail), so echo/status
+  waiters timed out -> UNKNOWN; the PowerShell/.NET probe on the same port is clean (30-110 ms). Also the link
+  itself is lossy: PS probe lost frame heads in ~1/10 requests and once said "device not functioning", at
+  19200 the frames came in 2 chunks. Built: `tools/serial-helper/SerialHelper.cs` -> `resources/SerialHelper.exe`
+  (.NET SerialPort, stdin/stdout line protocol TX/DTR/RTS/Q <-> OPENED/RX/ERR/CLOSED, reads by BytesToRead
+  polling), `src/adapters/SerialHelperTransport.js` (same port as SerialPortTransport, asarUnpack in
+  package.json), App `makeTransport` (helper in real runs, injected SerialPort class in tests), SpeScanner
+  rewritten to `probeTransport` + parallel `scanSpePorts({makeTransport, list})`, driver robustness:
+  ensureStatus (2 tries, statusTimeout 1000), pressAndRead verify + extra read, poll single-flight, reconnect
+  after transport close (reconnectMs 2000), SpeSimulator latencyMs + App simulatorLatencyMs. Verified live on
+  COM7: status `,20K,S,...`, OPERATE key echo `AA AA AA 01 0D 0D`, status switches to `O` and back; tests
+  129 node + 6 UI green; temporary tools removed.
 - 2026-12-19: user: even outside the bridge (direct operation / a future endpoint presenting Paxx as an
   SPE Expert) the answer must come directly as a "fake ready" to be fast; the test is the PGXL -> SPE bridge
   with OpsLog. Built: HTTP `POST /api/v1/commands` early reply - waits at most `runtime.earlyReplyMs`

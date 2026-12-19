@@ -7,7 +7,9 @@
 | Demo without hardware | `PAXX_AMPLIFIER=simulator PAXX_PGXL_PORT=off npm start` | explicit mode: no config file, no scan, no PGXL port |
 | Run with the real SPE | `PAXX_AMPLIFIER=serial PAXX_SERIAL_PORT=COM5 npm start` | also `PAXX_AMPLIFIER=none`; start fails when the port cannot be opened |
 | PGXL endpoint | on by default in `npm start` (TCP 9008, 127.0.0.1) | `PAXX_PGXL_PORT=off` disables, `PAXX_PGXL_HOST=0.0.0.0` for LAN clients; `createApp({ pgxlPort })` in code |
-| Probe the real SPE (read only) | `node tools/spe-probe.js COM5 5` | opens with DTR/RTS low, only sends the STATUS key (0x90), prints the decoded state |
+| Probe the real SPE (read only) | `node tools/spe-probe.js COM7 5` | opens with DTR/RTS low via the serial helper, only sends the STATUS key (0x90), prints the decoded state |
+| Raw SPE diagnostic | `node tools/spe-diag.js COM7 [operate] [baud] [gapMs]` | timestamps + hex of every byte, decoded frames; `operate` toggles the OPERATE key twice |
+| Build the serial helper | `tools\serial-helper\build.cmd` | csc.exe (.NET Framework 4.x) -> `resources/SerialHelper.exe`; needed after editing `tools/serial-helper/SerialHelper.cs` |
 | Probe on the station PC | `tools\probe\spe-probe.cmd -List`, then `tools\probe\spe-probe.cmd COM3 10 > spe-probe.log` | PowerShell, no install needed; writes RX hex lines; copy the folder |
 | Decode a probe log | `node tools/spe-replay.js spe-probe.log` | same frame decoder and status parser as the driver |
 | Capture an OpsLog PGXL session on the station PC | `tools\probe\pgxl-probe.cmd 120 9008 pgxl-probe.log` | listens on TCP 9008, pretends to be a PGXL (banner V3.9.9, replies R<seq>|0|...), logs RX/TX with ms |
