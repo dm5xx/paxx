@@ -197,6 +197,13 @@
   simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
   panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher
   specificity than `.key.is-active` - the active look needs `.is-active:hover` too.
+- 2026-12-19: user: with 2 experts found, should Paxx show both, one PGXL in OpsLog or two? Decision: one
+  PGXL = the combined group (matches OpsLog's "Amplificateurs commandes ensemble"; two PGXL entries would be
+  two independent amps with diverging states). Paxx now shows both: state payload gets `members` details,
+  UI strip `#amp-members` under the panel (chip per amp: name, connected/offline red, mode, temp);
+  GroupAmplifierService.capabilities gains manualTune + panelKeys (intersection) so tuner/menu keys stay
+  enabled when combined. Tests: app-config (members of two simulated amps), group capabilities, api
+  (members null). 132 node + 8 UI green.
 - 2026-12-19: version 0.2.0 built for the station PC (user takes the installer by USB): `npm run dist` ->
   `dist/Paxx-Setup-0.2.0.exe` (122,982,762 bytes, 19:20), copy in `%USERPROFILE%\Downloads`; contains the
   serial helper (app.asar.unpacked/resources/SerialHelper.exe), all keys (tuner.step/key.press), the power

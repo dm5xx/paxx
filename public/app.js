@@ -90,8 +90,32 @@ function applySnapshot(payload) {
     buildPanel();
   }
   updatePanel();
+  updateMembers();
   updateMeters();
   updateConditions();
+}
+
+/** One chip per amplifier of a combiner group (state.members): name, link, mode and PA temperature. */
+function updateMembers() {
+  const box = byId('amp-members');
+  if (!box) return;
+  const members = (snapshot && snapshot.members) || null;
+  box.textContent = '';
+  if (!members || members.length === 0) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  for (const member of members) {
+    const chip = el('span', 'member-chip');
+    if (member.link !== 'connected') chip.classList.add('is-offline');
+    const parts = [member.name || member.id, member.link === 'connected' ? 'connected' : 'offline'];
+    if (member.mode) parts.push(modeText({ mode: member.mode }));
+    if (member.tempC != null) parts.push(`${member.tempC}°C`);
+    chip.textContent = parts.join(' · ');
+    chip.title = member.id;
+    box.append(chip);
+  }
 }
 
 // --- front panel ---------------------------------------------------------------------------------

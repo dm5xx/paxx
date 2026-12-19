@@ -17,18 +17,41 @@ function health() {
   return { status: 'ok', name: 'paxx', version: pkg.version };
 }
 
-/** Snapshot for API clients and the UI: target snapshot, capabilities and the list of amplifiers. */
+/** Per-amplifier detail of a combiner group (so the UI can show both amplifiers), null for a single one. */
+function memberDetails(runtime, service) {
+  if (!service || !Array.isArray(service.members)) return null;
+  return service.members.map((member) => {
+    const snap = member.snapshot();
+    const state = snap.state || {};
+    return {
+      id: member.id,
+      name: runtime.names.get(member.id) || member.id,
+      link: snap.link,
+      mode: state.mode || null,
+      bandMetres: state.bandMetres == null ? null : state.bandMetres,
+      powerLevel: state.powerLevel || null,
+      outputWatts: state.outputWatts == null ? null : state.outputWatts,
+      tempC: state.temperatures && state.temperatures.upperC != null ? state.temperatures.upperC : null,
+    };
+  });
+}
+
+/** Snapshot for API clients and the UI: target snapshot, capabilities, the list of amplifiers and the
+ *  members of a combiner group. */
 function statePayload(runtime) {
   const router = runtime.router;
   const snap = router ? router.snapshot(SOURCE) : null;
   if (!snap) {
-    return { amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null, amplifiers: [] };
+    return {
+      amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null, amplifiers: [],
+      members: null,
+    };
   }
   const service = router.amplifiers.get(snap.amplifierId);
   const amplifiers = [...router.amplifiers.values()].map((s) => ({
     id: s.id, name: runtime.names.get(s.id) || s.id, link: s.snapshot().link,
   }));
-  return { ...snap, capabilities: service ? service.capabilities : null, amplifiers };
+  return { ...snap, capabilities: service ? service.capabilities : null, amplifiers, members: memberDetails(runtime, service) };
 }
 
 /**

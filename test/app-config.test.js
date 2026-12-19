@@ -71,6 +71,14 @@ test('first start scans the serial ports, writes the config and combines two amp
     const state = await waitState(info.url, (b) => b.link === 'connected');
     assert.equal(state.amplifierId, 'combined');
     assert.deepEqual(state.amplifiers.map((a) => a.id), ['combined']);
+    // the combined target lists both amplifiers individually for the UI
+    assert.deepEqual(state.members.map((m) => [m.id, m.name, m.link, m.mode]), [
+      ['spe1', 'SPE 2K-FA (COM3)', 'connected', 'standby'],
+      ['spe2', 'SPE 2K-FA (COM4)', 'connected', 'standby'],
+    ]);
+    assert.equal(typeof state.members[0].tempC, 'number');
+    assert.equal(state.members[0].outputWatts, 0);
+    assert.equal(state.members[0].powerLevel, 'LOW');
     const res = await fetch(`${info.url}/api/v1/commands`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

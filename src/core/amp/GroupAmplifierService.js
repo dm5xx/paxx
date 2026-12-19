@@ -100,6 +100,8 @@ class GroupAmplifierService extends EventEmitter {
       inputs: Math.min(...caps.map((c) => c.inputs)),
       powerLevels: shared(caps.map((c) => c.powerLevels)),
       tune: all('tune'),
+      manualTune: all('manualTune'),
+      panelKeys: shared(caps.map((c) => c.panelKeys || [])),
       powerOff: all('powerOff'),
       powerOn: all('powerOn'),
       backlight: all('backlight'),

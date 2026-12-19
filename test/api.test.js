@@ -185,6 +185,7 @@ test('without an amplifier the state is empty and commands fail honestly', async
     const res = await fetch(`${base}/api/v1/state`);
     assert.deepEqual(await res.json(), {
       amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null, amplifiers: [],
+      members: null,
     });
     const cmd = await postCommand(base, { type: 'operate.set', operate: true });
     assert.equal(cmd.status, 200);

@@ -207,7 +207,11 @@ the frames came in 2 Read chunks, complete until a device error).
   interface as AmplifierService; execute on all members in parallel, outcomes combined (CONFIRMED if all
   confirmed, else first non-success with joined reasons); snapshot aggregated (watts/amps summed,
   temperatures/volts/SWR max, warnings/alarms joined, operate only if all operate, link only if all
-  connected); capabilities = intersection.
+  connected); capabilities = intersection (incl. manualTune and panelKeys). The group keeps its
+  `members`; `/api/v1/state` adds `members: [{id, name, link, mode, bandMetres, powerLevel, outputWatts,
+  tempC}]` (null for a single amplifier) and the UI draws one chip per amplifier under the panel
+  (`#amp-members`, red when offline) - the combined view is still ONE PGXL target in OpsLog (decision
+  2026-12-19: one PGXL = the combiner group, like OpsLog's own "commanded together").
 - `src/app/App.js`: normal start (`amplifier` option absent) loads `dataDir/config.json`; if none: scans the
   serial ports, writes the config (found amps; `combined: found.length > 1`; PGXL on 9008/127.0.0.1) - when
   nothing is found (amp off, cable out) **no config is written** (`normalizeConfig(initial).config` only), so
@@ -237,7 +241,7 @@ however, is the PGXL -> SPE bridge with OpsLog.
 
 ## Next
 
-- Acceptance run on the station PC with the installer: install `Paxx-Setup-0.2.0.exe`, start it (first start
+- Acceptance run on the station PC with the installer: install `Paxx-Setup-0.2.1.exe`, start it (first start
   scans COM3/COM4), check Settings, then OpsLog as PGXL 127.0.0.1:9008 driving the two 2K-FAs.
 - UI: amplifier selector when several non-combined amps exist (`state.amplifiers`), chapter screenshots for
   the Settings tab.

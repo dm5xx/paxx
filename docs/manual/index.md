@@ -107,8 +107,11 @@ The **Settings** tab (next to Panel in the top bar) shows the configuration:
   **Scan serial ports** looks for SPE amplifiers again and adds new ones; **+ Add amplifier** adds a row by
   hand (pick the COM port in the row); **Remove** deletes one.
 - **Combined** - tick it when the amplifiers share one combiner (like OpsLog's "Amplificateurs commandés
-  ensemble"): standby/operate and on/off then act on all of them at once and the panel shows one combined
-  view (output power and current added up, temperatures the hottest reading).
+  ensemble"): standby/operate, power level and on/off then act on all of them at once and the panel shows
+  one combined view (output power and current added up, temperatures the hottest reading). Under the panel
+  one chip per amplifier shows its own state - name, connected/offline (red), mode and PA temperature - so
+  an amplifier that dropped out is visible at once. To OpsLog (PowerGenius XL) the group appears as **one**
+  amplifier; that is the same idea as OpsLog's own "commanded together" switch.
 - **PowerGenius XL endpoint** - the TCP port for OpsLog and other PGXL clients (default 9008; `enabled`
   switches it off). Listen address `127.0.0.1` = this computer only, `0.0.0.0` = other computers in the LAN
   may connect. The line above the blocks says whether the endpoint is listening.

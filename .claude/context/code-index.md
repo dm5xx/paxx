@@ -36,7 +36,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - AmplifierService.js (111)
   decl: `AmplifierService`
   exports: `{ AmplifierService };`
-- GroupAmplifierService.js (137)
+- GroupAmplifierService.js (139)
   decl: `combineResults`, `aggregateStates`, `GroupAmplifierService`
   exports: `{ GroupAmplifierService, combineResults, aggregateStates };`
 
@@ -103,8 +103,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/server/
 
-- ApiRoutes.js (150)
-  decl: `health`, `statePayload`, `commandHandler`, `eventsHandler`, `configHandler`, `saveConfigHandler`, `buildApiRoutes`
+- ApiRoutes.js (173)
+  decl: `health`, `memberDetails`, `statePayload`, `commandHandler`, `eventsHandler`, `configHandler`, `saveConfigHandler`, `buildApiRoutes`
   exports: `{ API_VERSION, SOURCE, SSE_HEARTBEAT_MS, buildApiRoutes, health, statePayload };`
 - HttpServer.js (158)
   decl: `HttpServer`, `readBody`, `sendJson`
@@ -120,12 +120,12 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### public/
 
-- app.js (520)
-  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `applySnapshot`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`, `showView`, `loadSettings`, `renderAmpRow`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
-- index.html (112)
+- app.js (544)
+  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `applySnapshot`, `updateMembers`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`, `showView`, `loadSettings`, `renderAmpRow`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
+- index.html (113)
 - panel.js (209)
   decl: `num`, `hasKey`, `spePanel`
-- style.css (234)
+- style.css (237)
 
 ### tools/
 
@@ -148,9 +148,9 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 - amplifier-service.test.js (159)
   decl: `makeService`
-- api.test.js (198)
+- api.test.js (199)
   decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
-- app-config.test.js (226)
+- app-config.test.js (234)
   decl: `wiredPortClass`
 - bridge-router.test.js (86)
   decl: `makeAmp`
@@ -163,7 +163,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   exports: `{ FakeDriver, SPE_2K_FA_CAPABILITIES };`
 - fake-serial-helper.js (63)
   decl: `argOf`, `log`, `out`
-- group-amplifier.test.js (107)
+- group-amplifier.test.js (117)
   decl: `makeGroup`
 - health.test.js (68)
   decl: `start`

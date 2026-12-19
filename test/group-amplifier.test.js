@@ -57,6 +57,16 @@ test('the group needs every member capability and refuses the command otherwise'
   assert.equal(accepted, 0);
   assert.deepEqual(group.members[0].driver.executed, []);
   assert.throws(() => new GroupAmplifierService({ members: [] }), /at least one amplifier/);
+  // manual tuner and the panel / menu keys are shared capabilities too
+  const { group: full } = makeGroup();
+  assert.equal(full.capabilities.manualTune, true);
+  assert.deepEqual([...full.capabilities.panelKeys], ['display', 'cat', 'left', 'right', 'set']);
+  const { group: partial } = makeGroup([
+    {},
+    { capabilities: { ...SPE_2K_FA_CAPABILITIES, manualTune: false, panelKeys: ['display', 'cat'] } },
+  ]);
+  assert.equal(partial.capabilities.manualTune, false);
+  assert.deepEqual([...partial.capabilities.panelKeys], ['display', 'cat']);
 });
 
 test('the group snapshot aggregates power, temperatures, mode and link', () => {
