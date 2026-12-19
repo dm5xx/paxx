@@ -1,0 +1,42 @@
+# paxx pgxl-probe 2026-12-19T16:56:53 tcp/9008 banner=V3.9.9
+# listening, capture time 120 s
+CONNECT 237ms from 127.0.0.1:50855
+TX 262ms V3.9.9
+RX 290ms C1|status
+TX 308ms R1|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 473ms C2|status
+TX 479ms R2|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 711ms C3|status
+TX 717ms R3|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 955ms C4|status
+TX 961ms R4|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 1210ms C5|status
+TX 1218ms R5|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 1484ms C6|status
+TX 1491ms R6|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 1713ms C7|status
+TX 1720ms R7|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 1965ms C8|status
+TX 1970ms R8|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 2223ms C9|status
+TX 2231ms R9|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 2479ms C10|status
+TX 2485ms R10|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 2715ms C11|status
+TX 2721ms R11|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 2978ms C12|status
+TX 2985ms R12|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 3233ms C13|status
+TX 3241ms R13|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 3499ms C14|status
+TX 3506ms R14|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 3719ms C15|status
+TX 3736ms R15|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 3959ms C16|status
+TX 3965ms R16|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 4226ms C17|status
+TX 4240ms R17|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 4472ms C18|status
+TX 4477ms R18|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0
+RX 4735ms C19|status
+TX 4749ms R19|0|state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0

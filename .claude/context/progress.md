@@ -70,6 +70,10 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: PGXL capture 1 (idle) from E:\paxx\paxx-probe\pgxl-probe.log -> test/fixtures/opslog-pgxl-idle.log,
+  findings in docs/protocol/pgxl-client-expectations.md: OpsLog connects to 127.0.0.1:9008, accepts banner
+  V3.9.9, polls `C<seq>|status\n` every ~250 ms (19 polls, seq 1..19), accepts our R<seq>|0|key=value replies.
+  Nothing else sent in idle -> capture 2 with operate/standby and fan mode interaction is needed.
 - 2026-12-19: SPE probe log from the station PC (E:\paxx\paxx-probe\spe-probe.log, COM3): **communication
   works** - 20/20 status frames, checksum ok. Real frame 76 bytes (`AA AA AA 43` + `,20K,S,R,x,1,07,1a,0r,M,
   0000, 0.00, 0.00, 0.0, 0.0, 28, 28, 26,N,N,` + chkLo chkHi + `2C 0D 0A`), latency ~90 ms. Our decoder and
