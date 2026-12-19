@@ -6,6 +6,7 @@ const { EventEmitter } = require('node:events');
 const { createApp } = require('../src/app/App');
 const { MemoryStore } = require('../src/adapters/JsonFileStore');
 const { SpeSimulator } = require('../src/drivers/spe-expert/SpeSimulator');
+const { RfkitSimulator } = require('../src/drivers/rfkit/RfkitSimulator');
 const { waitState } = require('./pgxl-helpers');
 
 /** SerialPort class that connects each COM port to a simulator behind it. */
@@ -37,16 +38,32 @@ function wiredPortClass(sims) {
 }
 
 const TWO_AMPS = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   amplifiers: [
-    { id: 'spe1', name: 'One', kind: 'spe-serial', path: 'COM3', model: '2K-FA' },
-    { id: 'spe2', name: 'Two', kind: 'spe-serial', path: 'COM4', model: '2K-FA' },
+    { id: 'spe1', name: 'One', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: 0 },
+    { id: 'spe2', name: 'Two', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: 0 },
   ],
-  combined: false,
-  pgxl: { enabled: true, port: 0, host: '127.0.0.1' },
+  pgxl: { enabled: true, host: '127.0.0.1' },
 };
 
-test('first start scans the serial ports, writes the config and combines two amplifiers', async () => {
+function post(base, command, amplifierId = null) {
+  const url = amplifierId ? `${base}/api/v1/commands?amplifier=${amplifierId}` : `${base}/api/v1/commands`;
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(command),
+  }).then((res) => res.json());
+}
+
+function putCombiner(base, enabled) {
+  return fetch(`${base}/api/v1/combiner`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+test('first start scans the serial ports, writes the config (one PGXL port each) and keeps two amplifiers on their own', async () => {
   const sims = { COM3: new SpeSimulator(), COM4: new SpeSimulator() };
   const store = new MemoryStore();
   const app = createApp({
@@ -62,46 +79,66 @@ test('first start scans the serial ports, writes the config and combines two amp
     assert.equal(saved.amplifiers.length, 2);
     assert.deepEqual(saved.amplifiers.map((a) => a.path), ['COM3', 'COM4']);
     assert.equal(saved.amplifiers[0].model, '2K-FA');
-    assert.equal(saved.combined, true);
-    assert.deepEqual(saved.pgxl, { enabled: true, port: 9008, host: '127.0.0.1' });
-    // the listener itself only when port 9008 was free (a running Paxx instance may hold it); the
-    // saved config always names 9008 (runtime.pgxlError carries the reason otherwise)
-    if (info.pgxl) assert.equal(info.pgxl.port, 9008);
+    assert.deepEqual(saved.amplifiers.map((a) => a.pgxlPort), [9008, 9009]); // one PGXL port per amplifier
+    assert.deepEqual(saved.pgxl, { enabled: true, host: '127.0.0.1' });
+    assert.equal('combined' in saved, false); // the combiner is a runtime switch (Combiner mode)
+    // the listeners themselves only when 9008 / 9009 were free (a running Paxx may hold them)
+    if (info.pgxlEndpoints.length === 2) {
+      assert.deepEqual(info.pgxlEndpoints.map((e) => [e.port, e.target]), [[9008, 'spe1'], [9009, 'spe2']]);
+    }
 
-    const state = await waitState(info.url, (b) => b.link === 'connected');
-    assert.equal(state.amplifierId, 'combined');
-    assert.deepEqual(state.amplifiers.map((a) => a.id), ['combined', 'spe1', 'spe2']);
-    // the combined target lists both amplifiers individually for the UI
-    assert.deepEqual(state.members.map((m) => [m.id, m.name, m.link, m.mode]), [
-      ['spe1', 'SPE 2K-FA (COM3)', 'connected', 'standby'],
-      ['spe2', 'SPE 2K-FA (COM4)', 'connected', 'standby'],
+    const state = await waitState(info.url, (b) => b.link === 'connected' && b.amplifiers.length === 2
+      && b.amplifiers.every((a) => a.link === 'connected'));
+    assert.equal(state.amplifierId, 'spe1'); // the first amplifier is the default target
+    assert.deepEqual(state.amplifiers.map((a) => [a.id, a.name, a.detail]), [
+      ['spe1', 'SPE 2K-FA (COM3)', 'COM3'],
+      ['spe2', 'SPE 2K-FA (COM4)', 'COM4'],
     ]);
-    assert.equal(typeof state.members[0].tempC, 'number');
-    assert.equal(state.members[0].outputWatts, 0);
-    assert.equal(state.members[0].powerLevel, 'LOW');
-    const res = await fetch(`${info.url}/api/v1/commands`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ type: 'operate.set', operate: true }),
-    });
-    const outcome = await res.json();
+    assert.equal(state.amplifiers[0].state.model, '2K-FA');
+    assert.equal(state.amplifiers[0].state.powerLevel, 'LOW');
+    assert.equal(typeof state.amplifiers[0].state.temperatures.upperC, 'number');
+    assert.equal(state.combiner.enabled, false);
+
+    // without combiner mode a command without ?amplifier= acts on the default amplifier only
+    const outcome = await post(info.url, { type: 'operate.set', operate: true });
     assert.equal(outcome.phase, 'confirmed');
     assert.match(outcome.id, /^c\d+$/);
     assert.equal(sims.COM3.amp.mode, 'O');
-    assert.equal(sims.COM4.amp.mode, 'O');
-
-    // the power level is chosen per amplifier (?amplifier=spe2): only that one changes
-    const levelRes = await fetch(`${info.url}/api/v1/commands?amplifier=spe2`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ type: 'powerlevel.set', level: 'HIGH' }),
-    });
-    assert.equal((await levelRes.json()).phase, 'confirmed');
+    assert.equal(sims.COM4.amp.mode, 'S');
+    // and the power level is chosen per amplifier (?amplifier=spe2): only that one changes
+    assert.equal((await post(info.url, { type: 'powerlevel.set', level: 'HIGH' }, 'spe2')).phase, 'confirmed');
     assert.equal(sims.COM3.amp.level, 'L');
     assert.equal(sims.COM4.amp.level, 'H');
-    const split = await waitState(info.url, (b) => b.members && b.members[1].powerLevel === 'HIGH');
-    assert.deepEqual(split.members.map((m) => m.powerLevel), ['LOW', 'HIGH']);
-    assert.equal(split.state.powerLevel, 'LOW');
+
+    // Combiner mode: operate/standby and power level act on every amplifier (the clicked level wins)
+    assert.deepEqual(await (await putCombiner(info.url, true)).json(), { combiner: { enabled: true } });
+    const on = await waitState(info.url, (b) => b.combiner.enabled === true);
+    assert.deepEqual(on.combiner, { enabled: true });
+    assert.equal((await post(info.url, { type: 'operate.set', operate: false })).phase, 'confirmed');
+    assert.equal(sims.COM3.amp.mode, 'S');
+    assert.equal(sims.COM4.amp.mode, 'S');
+    assert.equal((await post(info.url, { type: 'operate.set', operate: true }, 'spe2')).phase, 'confirmed');
+    assert.equal(sims.COM3.amp.mode, 'O');
+    assert.equal(sims.COM4.amp.mode, 'O');
+    assert.equal((await post(info.url, { type: 'powerlevel.set', level: 'HIGH' }, 'spe2')).phase, 'confirmed');
+    assert.equal(sims.COM3.amp.level, 'H');
+    assert.equal(sims.COM4.amp.level, 'H');
+    assert.equal((await post(info.url, { type: 'powerlevel.set', level: 'LOW' })).phase, 'confirmed');
+    assert.equal(sims.COM3.amp.level, 'L');
+    assert.equal(sims.COM4.amp.level, 'L');
+    const synced = await waitState(info.url, (b) => b.amplifiers.every((a) => a.state.powerLevel === 'LOW'
+      && a.state.mode === 'operate'));
+    assert.equal(synced.amplifiers.length, 2);
+    // a command that is not synced (band) stays on the addressed amplifier in combiner mode
+    assert.equal((await post(info.url, { type: 'band.step', direction: 'up' }, 'spe1')).phase, 'confirmed');
+    const afterBand = await waitState(info.url, (b) => b.amplifiers[0].state.bandMetres === 80);
+    assert.equal(afterBand.amplifiers[1].state.bandMetres, 160);
+
+    // Combiner mode off again: back to per-amplifier operation
+    assert.deepEqual(await (await putCombiner(info.url, false)).json(), { combiner: { enabled: false } });
+    assert.equal((await post(info.url, { type: 'operate.set', operate: false }, 'spe2')).phase, 'confirmed');
+    assert.equal(sims.COM3.amp.mode, 'O');
+    assert.equal(sims.COM4.amp.mode, 'S');
   } finally {
     await app.close();
   }
@@ -130,48 +167,74 @@ test('a first start without any amplifier writes no config and scans again on th
   }
 });
 
-test('GET/PUT /api/v1/config changes the setup live; scan and invalid configs work', async () => {
-  const sims = { COM3: new SpeSimulator(), COM4: new SpeSimulator() };
+test('GET/PUT /api/v1/config changes the setup live; scan, invalid configs and per-amplifier PGXL ports', async () => {
+  const sims = { COM3: new SpeSimulator(), COM4: new SpeSimulator(), COM5: new SpeSimulator() };
   const store = new MemoryStore({ 'config.json': TWO_AMPS });
   const app = createApp({
     log: () => {},
     store,
     serialPortClass: wiredPortClass(sims),
-    serialPortLister: async () => [{ path: 'COM3', manufacturer: 'FTDI' }, { path: 'COM4' }],
+    serialPortLister: async () => [{ path: 'COM3', manufacturer: 'FTDI' }, { path: 'COM4' }, { path: 'COM5' }],
     retryMs: 50,
   });
   const info = await app.start({ port: 0 });
   try {
-    let state = await waitState(info.url, (b) => b.link === 'connected');
+    let state = await waitState(info.url, (b) => b.link === 'connected' && b.amplifiers.length === 2);
     assert.equal(state.amplifierId, 'spe1');
     assert.deepEqual(state.amplifiers.map((a) => [a.id, a.name]), [['spe1', 'One'], ['spe2', 'Two']]);
 
     const cfg = await (await fetch(`${info.url}/api/v1/config`)).json();
     assert.equal(cfg.editable, true);
     assert.equal(cfg.config.amplifiers.length, 2);
-    assert.deepEqual(cfg.ports.map((p) => p.path), ['COM3', 'COM4']);
+    assert.equal(cfg.config.pgxl.enabled, true);
+    assert.deepEqual(cfg.ports.map((p) => p.path), ['COM3', 'COM4', 'COM5']);
     assert.equal(cfg.pgxlError, null);
+    // one PGXL endpoint per amplifier (pgxlPort 0 in this test = any free port, each with its own target)
+    assert.deepEqual(cfg.pgxl.map((e) => e.target), ['spe1', 'spe2']);
+    assert.ok(cfg.pgxl.every((e) => Number.isInteger(e.port) && e.port > 0));
 
     const scan = await (await fetch(`${info.url}/api/v1/scan`, { method: 'POST' })).json();
-    assert.deepEqual(scan.found.map((f) => [f.path, f.model]), [['COM3', '2K-FA'], ['COM4', '2K-FA']]);
+    assert.deepEqual(scan.found.map((f) => [f.path, f.model]), [['COM3', '2K-FA'], ['COM4', '2K-FA'], ['COM5', '2K-FA']]);
 
+    // combiner mode is a runtime switch: it survives a reconfiguration (settings saved while it is on)
+    assert.deepEqual(await (await putCombiner(info.url, true)).json(), { combiner: { enabled: true } });
+    await waitState(info.url, (b) => b.combiner.enabled === true);
+
+    // add a third amplifier (COM5) and rename the second one; the PGXL endpoints follow the new list
+    const next = JSON.parse(JSON.stringify(cfg.config));
+    next.amplifiers[1].name = 'Two (renamed)';
+    next.amplifiers.push({ id: 'spe3', name: 'Three', kind: 'spe-serial', path: 'COM5', model: '2K-FA', pgxlPort: 0 });
     const put = await fetch(`${info.url}/api/v1/config`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...cfg.config, combined: true }),
+      body: JSON.stringify(next),
     });
     assert.equal(put.status, 200);
     const body = await put.json();
-    assert.equal(body.config.combined, true);
-    assert.equal(body.state.amplifierId, 'combined');
-    assert.equal(store.read('config.json').combined, true);
-    state = await waitState(info.url, (b) => b.link === 'connected' && b.amplifierId === 'combined');
-    assert.equal(state.amplifiers[0].name, 'Combined (2 amplifiers)');
+    assert.equal(body.config.amplifiers.length, 3);
+    assert.equal(body.state.combiner.enabled, true); // still on after the reconfiguration
+    assert.equal(store.read('config.json').amplifiers.length, 3);
+    state = await waitState(info.url, (b) => b.amplifiers.length === 3
+      && b.amplifiers.every((a) => a.link === 'connected'));
+    assert.deepEqual(state.amplifiers.map((a) => [a.id, a.name]), [
+      ['spe1', 'One'], ['spe2', 'Two (renamed)'], ['spe3', 'Three'],
+    ]);
+    // the third amplifier takes part in combiner mode too
+    assert.equal((await post(info.url, { type: 'operate.set', operate: true }, 'spe3')).phase, 'confirmed');
+    await waitState(info.url, (b) => b.amplifiers.every((a) => a.state.mode === 'operate'));
+    // PGXL: one endpoint for the whole group while combiner mode is on
+    const cfgOn = await (await fetch(`${info.url}/api/v1/config`)).json();
+    assert.deepEqual(cfgOn.pgxl.map((e) => e.target), ['combined']);
+    // combiner off: one endpoint per amplifier again (three now)
+    await putCombiner(info.url, false);
+    await waitState(info.url, (b) => b.combiner.enabled === false);
+    const cfgOff = await (await fetch(`${info.url}/api/v1/config`)).json();
+    assert.deepEqual(cfgOff.pgxl.map((e) => e.target), ['spe1', 'spe2', 'spe3']);
 
     const bad = await fetch(`${info.url}/api/v1/config`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ schemaVersion: 1, amplifiers: [{ id: 'x', kind: 'spe-serial', path: '', model: '2K-FA' }] }),
+      body: JSON.stringify({ schemaVersion: 2, amplifiers: [{ id: 'x', kind: 'spe-serial', path: '', model: '2K-FA' }] }),
     });
     assert.equal(bad.status, 400);
     const badBody = await bad.json();
@@ -180,6 +243,64 @@ test('GET/PUT /api/v1/config changes the setup live; scan and invalid configs wo
     const broken = await fetch(`${info.url}/api/v1/config`, { method: 'PUT', body: '{oops' });
     assert.equal(broken.status, 400);
     assert.equal((await broken.json()).error, 'invalid_json');
+  } finally {
+    await app.close();
+  }
+});
+
+test('an RF-KIT amplifier from the config (simulated REST device) runs next to SPE amplifiers', async () => {
+  const sims = { COM3: new SpeSimulator(), COM4: new SpeSimulator() };
+  const rfkit = new RfkitSimulator({ customName: 'RF2K' });
+  const config = {
+    schemaVersion: 2,
+    amplifiers: [
+      { id: 'spe1', name: 'SPE one', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: 0 },
+      { id: 'rfkit1', name: 'RF-KIT', kind: 'rfkit-rest', host: 'rfkit.local', httpPort: 8080, modifiedServer: false, pgxlPort: 0 },
+      { id: 'spe2', name: 'SPE two', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: 0 },
+    ],
+    pgxl: { enabled: false, host: '127.0.0.1' },
+  };
+  const store = new MemoryStore({ 'config.json': config });
+  const app = createApp({
+    log: () => {},
+    store,
+    serialPortClass: wiredPortClass(sims),
+    serialPortLister: async () => [],
+    rfkitClient: (amp) => (amp.id === 'rfkit1' ? rfkit.request : null),
+    retryMs: 50,
+  });
+  const info = await app.start({ port: 0 });
+  try {
+    const state = await waitState(info.url, (b) => b.amplifiers.length === 3
+      && b.amplifiers.every((a) => a.link === 'connected'));
+    const kit = state.amplifiers[1];
+    assert.deepEqual([kit.id, kit.name, kit.detail, kit.state.model, kit.state.mode, kit.state.bandMetres],
+      ['rfkit1', 'RF-KIT', 'rfkit.local:8080', 'RF2K-S', 'standby', 20]);
+    assert.equal(kit.capabilities.tune, false); // stock REST server: no tune route
+    assert.equal(kit.capabilities.errorReset, true);
+    assert.deepEqual(kit.capabilities.bands, []);
+    assert.equal(kit.state.antenna, 1);
+    assert.equal(kit.state.temperatures.upperC, 31.5);
+    // RF-KIT commands: operate, antenna select, error reset; band / power level are not supported
+    assert.equal((await post(info.url, { type: 'antenna.set', antenna: 3 }, 'rfkit1')).phase, 'confirmed');
+    await waitState(info.url, (b) => b.amplifiers[1].state.antenna === 3);
+    assert.equal((await post(info.url, { type: 'band.step', direction: 'up' }, 'rfkit1')).phase, 'not-supported');
+    assert.equal((await post(info.url, { type: 'powerlevel.set', level: 'HIGH' }, 'rfkit1')).phase, 'not-supported');
+    rfkit.fault('High SWR');
+    await waitState(info.url, (b) => b.amplifiers[1].state.faultText === 'High SWR');
+    assert.equal((await post(info.url, { type: 'error.reset' }, 'rfkit1')).phase, 'confirmed');
+    await waitState(info.url, (b) => b.amplifiers[1].state.faultText === null);
+
+    // combiner mode across the mixed rig: operate reaches all three; power level only the SPE amplifiers
+    await putCombiner(info.url, true);
+    await waitState(info.url, (b) => b.combiner.enabled === true);
+    assert.equal((await post(info.url, { type: 'operate.set', operate: true }, 'rfkit1')).phase, 'confirmed');
+    assert.equal(rfkit.state.operateMode, 'OPERATE');
+    assert.equal(sims.COM3.amp.mode, 'O');
+    assert.equal(sims.COM4.amp.mode, 'O');
+    assert.equal((await post(info.url, { type: 'powerlevel.set', level: 'MID' }, 'spe1')).phase, 'confirmed');
+    assert.equal(sims.COM3.amp.level, 'M');
+    assert.equal(sims.COM4.amp.level, 'M');
   } finally {
     await app.close();
   }

@@ -247,3 +247,21 @@ button.tab:hover { color: var(--fg); }
 .check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; margin-right: 14px; }
 
+
+/* ---- per-amplifier view boxes, global switches, per-amplifier conditions (2026-12-19) --------- */
+#amp-boxes { display: flex; flex-direction: column; gap: 14px; }
+.amp-box .tiles { margin-top: 12px; }
+.amp-box .card-meta { font-variant-numeric: tabular-nums; }
+.global-switches { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: flex-start; }
+.global-item { display: flex; align-items: center; gap: 12px; flex: 1 1 320px; }
+.auto-btn:disabled { opacity: .4; cursor: not-allowed; }
+.auto-btn:disabled:hover { border-color: #2b3642; background: #1b222a; }
+.level-choices { display: flex; gap: 6px; margin-top: 8px; }
+.cond-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 0; }
+.cond-row + .cond-row { border-top: 1px solid #1c2630; }
+.cond-amp { font-weight: 600; font-size: 13px; }
+.cond-sep { color: var(--muted); }
+.cond-ok { color: var(--muted); font-size: 12px; }
+.cond-row.is-offline .cond-amp { color: #fca5a5; }
+.lcd-cell[data-cell="FREQ"] .lcd-cell-value { font-size: 12px; }
+

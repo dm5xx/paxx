@@ -85,6 +85,36 @@ test('GET /api/v1/state reports the simulated amplifier with capabilities', asyn
     assert.equal(body.state.bandMetres, 160);
     assert.ok(body.capabilities.bands.includes(20));
     assert.equal(body.capabilities.powerOn, false);
+    // every amplifier is listed with a full snapshot for its view box
+    assert.equal(body.amplifiers.length, 1);
+    assert.equal(body.amplifiers[0].id, 'spe');
+    assert.equal(body.amplifiers[0].name, 'Simulator');
+    assert.equal(body.amplifiers[0].detail, 'simulator');
+    assert.equal(body.amplifiers[0].link, 'connected');
+    assert.equal(body.amplifiers[0].state.model, '2K-FA');
+    assert.ok(body.amplifiers[0].capabilities.bands.includes(20));
+    assert.deepEqual(body.combiner, { enabled: false });
+  } finally {
+    await app.close();
+  }
+});
+
+test('PUT /api/v1/combiner needs two amplifiers and rejects a bad body', async () => {
+  const { app, base } = await startApp();
+  try {
+    await waitForState(base, (b) => b.link === 'connected');
+    const put = (body) => fetch(`${base}/api/v1/combiner`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    // one amplifier: nothing to combine, the switch stays off and says so
+    let res = await put({ enabled: true });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { combiner: { enabled: false } });
+    assert.equal((await (await fetch(`${base}/api/v1/state`)).json()).combiner.enabled, false);
+    assert.equal((await put({ enabled: 'yes' })).status, 400);
+    assert.equal((await put('{bad')).status, 400);
   } finally {
     await app.close();
   }
@@ -227,7 +257,7 @@ test('without an amplifier the state is empty and commands fail honestly', async
     const res = await fetch(`${base}/api/v1/state`);
     assert.deepEqual(await res.json(), {
       amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null, amplifiers: [],
-      members: null, autoOperate: { enabled: false, armed: false },
+      autoOperate: { enabled: false, armed: false }, combiner: { enabled: false },
     });
     const cmd = await postCommand(base, { type: 'operate.set', operate: true });
     assert.equal(cmd.status, 200);

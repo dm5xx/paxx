@@ -17,44 +17,42 @@ function health() {
   return { status: 'ok', name: 'paxx', version: pkg.version };
 }
 
-/** Per-amplifier detail of a combiner group (so the UI can show both amplifiers), null for a single one. */
-function memberDetails(runtime, service) {
-  if (!service || !Array.isArray(service.members)) return null;
-  return service.members.map((member) => {
-    const snap = member.snapshot();
-    const state = snap.state || {};
-    return {
-      id: member.id,
-      name: runtime.names.get(member.id) || member.id,
-      link: snap.link,
-      mode: state.mode || null,
-      bandMetres: state.bandMetres == null ? null : state.bandMetres,
-      powerLevel: state.powerLevel || null,
-      outputWatts: state.outputWatts == null ? null : state.outputWatts,
-      tempC: state.temperatures && state.temperatures.upperC != null ? state.temperatures.upperC : null,
-    };
-  });
+/** One amplifier of the state payload: everything the UI needs for its view box. */
+function amplifierPayload(runtime, id) {
+  const service = runtime.router.amplifiers.get(id);
+  const snap = service.snapshot();
+  return {
+    id,
+    name: (runtime.names && runtime.names.get(id)) || id,
+    detail: (runtime.details && runtime.details.get(id)) || null,
+    link: snap.link,
+    updatedAt: snap.updatedAt,
+    capabilities: service.capabilities,
+    state: snap.state,
+  };
 }
 
-/** Snapshot for API clients and the UI: target snapshot, capabilities, the list of amplifiers and the
- *  members of a combiner group. */
+/**
+ * Snapshot for API clients and the UI: the default amplifier at the top level (`amplifierId`, `link`,
+ * `state`, `capabilities` - unchanged for existing clients), every amplifier as a full snapshot in
+ * `amplifiers` (one view box each) and the two global switches `autoOperate` and `combiner`.
+ */
 function statePayload(runtime) {
   const router = runtime.router;
   const snap = router ? router.snapshot(SOURCE) : null;
   const autoOperate = runtime.autoOperate ? runtime.autoOperate.status : null;
+  const combiner = runtime.combinerSync ? runtime.combinerSync.status : { enabled: false };
   if (!snap) {
     return {
       amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null, amplifiers: [],
-      members: null, autoOperate,
+      autoOperate, combiner,
     };
   }
   const service = router.amplifiers.get(snap.amplifierId);
-  const amplifiers = [...router.amplifiers.values()].map((s) => ({
-    id: s.id, name: runtime.names.get(s.id) || s.id, link: s.snapshot().link,
-  }));
+  const ids = runtime.amplifierIds || [...router.amplifiers.keys()];
+  const amplifiers = ids.filter((id) => router.amplifiers.has(id)).map((id) => amplifierPayload(runtime, id));
   return {
-    ...snap, capabilities: service ? service.capabilities : null, amplifiers, members: memberDetails(runtime, service),
-    autoOperate,
+    ...snap, capabilities: service ? service.capabilities : null, amplifiers, autoOperate, combiner,
   };
 }
 
@@ -99,7 +97,10 @@ function commandHandler(runtime, body, json, query) {
     }
     runtime.hub.emit('command', { id, phase: outcome.phase, reason: outcome.reason });
   };
-  const pending = target ? router.sendTo(target, command) : router.send(SOURCE, command);
+  // through the app's dispatcher when there is one: combiner mode then keeps operate / power level in step
+  const pending = runtime.dispatch
+    ? runtime.dispatch(target || null, command)
+    : target ? router.sendTo(target, command) : router.send(SOURCE, command);
   return pending.then(finish, (e) => {
     finish({ phase: 'failed', reason: e.message });
   });
@@ -132,13 +133,14 @@ function eventsHandler(runtime, { req, res }, heartbeatMs) {
   sendState();
 }
 
-/** Settings page: stored config, the serial ports of this computer and the PGXL endpoint state. */
+/** Settings page: stored config, the serial ports of this computer and the PGXL endpoints (one per
+ *  amplifier, or one for all while combiner mode is on). */
 async function configHandler(runtime, json) {
   return json(200, {
     editable: Boolean(runtime.editable),
     config: runtime.config,
     ports: await runtime.listPorts(),
-    pgxl: runtime.pgxlInfo,
+    pgxl: runtime.pgxlEndpoints || [],
     pgxlError: runtime.pgxlError,
   });
 }
@@ -175,6 +177,20 @@ function autoOperateHandler(runtime, body, json) {
   return json(200, { autoOperate });
 }
 
+/** Global switch: the combiner mode on or off (`{ enabled: true | false }`). */
+async function combinerHandler(runtime, body, json) {
+  let raw;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    return json(400, { error: 'invalid_json' });
+  }
+  if (!raw || typeof raw.enabled !== 'boolean') return json(400, { error: 'enabled must be true or false' });
+  const combiner = runtime.setCombiner ? await runtime.setCombiner(raw.enabled) : null;
+  if (!combiner) return json(409, { error: 'combiner_unavailable' });
+  return json(200, { combiner: { enabled: Boolean(combiner.enabled) } });
+}
+
 /**
  * Routes of the HTTP API.
  * @param {{runtime: object, sseHeartbeatMs?: number}} options
@@ -198,6 +214,11 @@ function buildApiRoutes({ runtime, sseHeartbeatMs = SSE_HEARTBEAT_MS } = {}) {
       method: 'PUT',
       path: '/api/v1/auto-operate',
       handler: ({ body, json }) => autoOperateHandler(runtime, body, json),
+    },
+    {
+      method: 'PUT',
+      path: '/api/v1/combiner',
+      handler: ({ body, json }) => combinerHandler(runtime, body, json),
     },
   ];
 }

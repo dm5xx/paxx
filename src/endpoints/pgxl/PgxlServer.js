@@ -6,7 +6,7 @@ const { EarlyReplyGate } = require('../../core/bridge/EarlyReply');
 const { DEFAULT_TIMERS } = require('../../core/timers');
 const { statusLine } = require('./PgxlStatusFormatter');
 
-/** This endpoint is the `pgxl` command source of the bridge (next to `ui` and `http`). */
+/** Default command source of a PGXL endpoint (next to `ui` and `http`); one per endpoint via `source`. */
 const SOURCE = 'pgxl';
 /** Firmware version announced in the banner `V3.9.9` (a PGXL firmware the clients know). */
 const PROTOCOL_VERSION = '3.9.9';
@@ -33,16 +33,19 @@ const CODE_UNKNOWN_COMMAND = '50000015';
  */
 class PgxlServer {
   /**
-   * @param {{router: object, port?: number, host?: string, earlyReplyDelayMs?: number, timers?: object,
-   *          log?: Function}} options
+   * @param {{router: object, port?: number, host?: string, source?: string, earlyReplyDelayMs?: number,
+   *          timers?: object, log?: Function}} options  source: the router source this endpoint is (bind it
+   *   with `router.bind(source, amplifierId)`; several PGXL endpoints, one per amplifier, each need their own)
    */
   constructor({
-    router, port = 9008, host = '127.0.0.1', earlyReplyDelayMs = 0, timers = DEFAULT_TIMERS, log = () => {},
+    router, port = 9008, host = '127.0.0.1', source = SOURCE, earlyReplyDelayMs = 0, timers = DEFAULT_TIMERS,
+    log = () => {},
   } = {}) {
     if (!router) throw new Error('router is required');
     this.router = router;
     this.port = port;
     this.host = host;
+    this.source = source;
     this.earlyReplyDelayMs = earlyReplyDelayMs;
     this.timers = timers;
     this.log = log;
@@ -126,9 +129,9 @@ class PgxlServer {
     return this.reply(socket, seq, CODE_UNKNOWN_COMMAND, '');
   }
 
-  /** Status line of the amplifier this endpoint is bound to (router target of the `pgxl` source). */
+  /** Status line of the amplifier this endpoint is bound to (router target of this endpoint's source). */
   currentStatus() {
-    return statusLine(this.router.snapshot(SOURCE));
+    return statusLine(this.router.snapshot(this.source));
   }
 
   operate(socket, seq, operate) {
@@ -139,7 +142,7 @@ class PgxlServer {
       onFinal: (res) => this.finishOperate(socket, seq, res, operate),
       onLate: (res) => this.alert(socket, seq, res, operate),
     });
-    this.router.send(SOURCE, { type: 'operate.set', operate }, { onAccepted: () => gate.accepted() })
+    this.router.send(this.source, { type: 'operate.set', operate }, { onAccepted: () => gate.accepted() })
       .then((res) => gate.settled(res))
       .catch((e) => {
         this.log(`pgxl: operate failed: ${e.message}`);

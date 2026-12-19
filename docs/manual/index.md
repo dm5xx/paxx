@@ -1,13 +1,21 @@
 # Paxx manual
 
-Paxx controls a linear amplifier. It shows a panel modelled on the amplifier's own front panel, shows the
-live values and lets you press the amplifier's keys from the computer. The same commands are also available
-through the HTTP API (`/api/v1/...`) and, later, through the emulated PowerGenius XL port - direct use and
-bridging run at the same time.
+Paxx controls linear amplifiers: SPE Expert (1.3K-FA / 2K-FA on a serial port) and RF-KIT RF2K-S (over its
+REST API in the network). Every amplifier found gets its own **view box** on the Panel page - its front
+panel, a hint line and its meters. The same commands are also available through the HTTP API
+(`/api/v1/...`) and through the emulated PowerGenius XL endpoints - direct use and bridging run at the same
+time.
 
-## The front panel
+## The view boxes
 
 ![Front panel](img/panel.png)
+
+Each amplifier has its own card: the head names the **model** and the **port or network address**
+(`COM3`, `192.168.1.50:8080`); below it the panel of that amplifier, a hint line for clicks that need a
+second click and its own meters. With several amplifiers the boxes are stacked vertically. The top bar
+shows the model for a single amplifier, and "3 amplifiers" (with how many are connected) for several.
+
+### SPE Expert 1.3K-FA / 2K-FA
 
 The panel is drawn from the amplifier that answered: an SPE Expert 2K-FA (or 1.3K-FA) gets the layout of the
 real front panel, any other amplifier gets the generic panel with the same controls. A key that the
@@ -34,9 +42,42 @@ standby and operate; the key is green while the amplifier is in operate.
 **The LEDs.** ON is lit while the amplifier answers, OP while it is in operate, TX while it transmits.
 
 **TUNE needs two clicks.** Tuning changes the antenna match and has operational consequences, so the first
-click only arms the key (the hint under the panel says so) and the second click within three seconds sends
+click only arms the key (the hint line of the box says so) and the second click within three seconds sends
 it. TUNE only works while the amplifier is in standby; if it is in operate, the command is refused and the
 activity list says "TUNE needs the amplifier in STANDBY".
+
+### RF-KIT RF2K-S
+
+The RF-KIT is reached over its REST API (vendor document "RFKIT API 0.9.0", default HTTP port 8080, no
+login; the reading follows AetherSDR's RF-KIT applet). Its panel shows band, frequency, the active
+antenna, the ATU state, output power, SWR at the antenna and the temperature.
+
+- **ANT 1 - ANT 4** select an internal antenna (`antenna.set`); the amplifier refuses with 409 when it
+  cannot switch right now, and Paxx reports that as failed with the amplifier's words.
+- **OPERATE** toggles standby / operate (`operate.set`), verified by reading the mode back.
+- **RESET** clears the amplifier's error state (`error.reset`, two clicks). The amplifier's own error text
+  appears in Conditions and the key is highlighted while a fault stands.
+- **TUNE** exists only on an amplifier whose REST server was modified (community change; not in the vendor
+  document) to accept `PUT /tuner {"tuner_mode":"START"}`. Tick **modified REST server (TUNE)** in
+  Settings if yours is one; a stock amplifier answers 405 and the activity says so. The key stays grey
+  otherwise - Paxx never probes for the route.
+
+The RF-KIT follows the transceiver (the API has no band command), has no power levels, no power switch and
+no input selection - those keys are greyed out and its power level tile shows `-`. The amplifier is polled
+every 250 ms (`/power` and `/data`, plus one control endpoint per tick). Three failed requests in a row
+mark the link offline and **drop the readings** (they show `-`, never an old value); Paxx retries every two
+seconds until the amplifier answers again. A plain HTTP error status is the amplifier answering, so it
+does not drop the link.
+
+## Meters
+
+Each box carries its own meters (the former Meters card is gone): forward power, SWR at the antenna and
+behind the ATU, the PA temperatures (upper, lower, combiner), supply voltage and current, and the power
+level. Blue tiles are RF values, amber tiles are supply and temperature values.
+
+The **Power level** tile has three buttons **LOW / MID / HIGH**: one click sets that level directly
+(`powerlevel.set`), the current level is highlighted amber. A level the amplifier does not offer is
+greyed out (an RF-KIT has none). The POWER key of the panel steps through the levels one by one.
 
 ## Meters
 
@@ -53,31 +94,58 @@ setting chosen per amplifier (`POST /api/v1/commands?amplifier=<id>`, e.g. `spe1
 (operate, band, antenna, input, TUNE, keys) goes to both. The tile value shows the levels of both, e.g.
 `LOW / HIGH` when they differ.
 
-## Auto operate
+## Global settings
 
-The **Auto operate** button under the panel is a global helper. While it is on (green), Paxx watches the
-output power the amplifier reports:
+Below the boxes, the **Global settings** card holds the two switches that act on every amplifier.
+
+### Auto operate
+
+The **Auto operate** button is a global helper. While it is on (green), Paxx watches the output power the
+first amplifier (the default target) reports:
 
 - RF appears while the amplifier is **not in operate** (standby - the exciter passes through) - Paxx
   remembers that ("armed": the button turns orange and the line next to it says "waiting for the power to
   end"). It never switches while RF is present.
 - The power stays away for two seconds (longer than an SSB speech pause) - Paxx switches the amplifier to
-  operate (`operate.set`); with **Combined** every amplifier together.
+  operate (`operate.set`); with **Combiner mode** on, every amplifier together.
 - An amplifier that already operates is left alone; switching the button off forgets a pending trigger.
 
 The switch lives in the running app (it is not written to `config.json`, so it starts off again after a
 restart). API: `PUT /api/v1/auto-operate` with `{"enabled": true}` or `false`; `/api/v1/state` reports
 `autoOperate: { enabled, armed }`.
 
+### Combiner mode
+
+For amplifiers that feed one antenna through a combiner (two or more amplifiers; the button is greyed out
+with a single one). While it is on (green):
+
+- **Operate / standby together**: `operate.set` on one amplifier switches every amplifier.
+- **Power level together**: a level clicked in one box is set on every amplifier that has power levels
+  (`powerlevel.set`) - the clicked level wins. The POWER key of one panel steps that amplifier and then
+  sets the others to the level it reached (`powerlevel.set`).
+- Everything else - band, antenna, input, TUNE, the panel keys - stays on the amplifier whose box you use.
+
+Amplifiers that cannot take a command are skipped, not counted as failures: a mixed rig with an RF-KIT has
+operate in step on all, while a power level click sets the SPE amplifiers only.
+
+The PowerGenius XL side follows the same switch: with combiner mode on there is **one** PGXL endpoint (on
+the first amplifier's port) for the whole group - its status adds output power and current up, shows the
+hottest temperature and `operate=1|0` switches every amplifier; with it off every amplifier has its **own**
+PGXL endpoint on its own port. The switch lives in the running app (not in `config.json`, so it starts off
+again after a restart; saving the Settings while it is on keeps it on). API: `PUT /api/v1/combiner` with
+`{"enabled": true}` or `false`; `/api/v1/state` reports `combiner: { enabled }`.
+
 ## Conditions
 
-The amplifier's warnings and alarms in plain words (for example "Overheating", "SWR at the antenna"). While
-nothing is wrong it says "No warnings, no alarms." On the right: the link state and when the state was
-updated last.
+One line per amplifier: its name with port or host, then its warnings and alarms in plain words (for
+example "Overheating", "SWR at the antenna"; an RF-KIT fault shows the amplifier's own error text). While
+nothing is wrong the line says "no warnings, no alarms". On the right: how many amplifiers and when the
+state was updated last. An offline amplifier's name is red.
 
 ## Activity
 
-Every key you press appears here with its outcome:
+Every key you press appears here - prefixed with the amplifier it went to, e.g. `SPE 2K-FA (COM3) · Operate`
+- with its outcome:
 
 - **confirmed** - the amplifier reported the result back.
 - **accepted** - either the amplifier echoed the key and the status string has no field to prove the result
@@ -97,51 +165,59 @@ means the connection to Paxx is gone and the page reconnects on its own.
 
 ## The PowerGenius XL bridge (e.g. OpsLog)
 
-Paxx also answers on TCP port 9008 as a PowerGenius XL, so a station program that speaks PGXL (OpsLog,
-AetherSDR, the vendor utility) can drive the amplifier through Paxx. Both run at the same time: the panel
-and the HTTP API on one side, the PGXL port on the other - there is no mode switch.
+Paxx also answers as a PowerGenius XL on TCP, so a station program that speaks PGXL (OpsLog, AetherSDR, the
+vendor utility) can drive the amplifiers through Paxx. Both run at the same time: the panel and the HTTP
+API on one side, the PGXL ports on the other - there is no mode switch.
 
-- The client gets the banner `V3.9.9` and polls `status`; Paxx answers with the live values of the
-  amplifier (state, band, forward power in dBm, SWR as return loss, current, voltage, temperatures).
-- `operate=1` / `operate=0` (the command OpsLog sends for its **Operate** / **Standby** controls) becomes
-  the amplifier's standby/operate switch. The OK goes out at once; if the amplifier does not confirm, a
-  late alert `M|PAXX: operate ... not confirmed (...)` follows and the next status shows the real state.
+- **Every amplifier has its own endpoint and port** (see Settings; 9008 for the first, 9009 for the second
+  ...). Its `status` answers with that amplifier's live values (state, band, forward power in dBm, SWR as
+  return loss, current, voltage, temperatures) and `operate=1|0` switches that amplifier only.
+- **With Combiner mode on there is one endpoint** for the whole group, on the port of the first amplifier:
+  `status` combines the group (output power and current added up, the hottest temperature) and
+  `operate=1|0` switches every amplifier.
+- The client gets the banner `V3.9.9` and polls `status`. `operate=1` / `operate=0` (the command OpsLog
+  sends for its **Operate** / **Standby** controls) becomes the amplifier's standby/operate switch. The OK
+  goes out at once; if the amplifier does not confirm, a late alert
+  `M|PAXX: operate ... not confirmed (...)` follows and the next status shows the real state.
 - `info`, `setup read`, `ping` and the configuration reads are answered; `setup` writes (fan mode, nickname)
-  are refused, because the SPE driver cannot set them - unknown commands too, each with the PGXL error code.
-- `PAXX_PGXL_PORT=off` switches the port off, `PAXX_PGXL_HOST=0.0.0.0` opens it for other computers in the
-  LAN (default: only this computer, `127.0.0.1`).
+  are refused, because the driver cannot set them - unknown commands too, each with the PGXL error code.
+- `PAXX_PGXL_PORT=off` switches the endpoint off in an explicit run, `PAXX_PGXL_HOST=0.0.0.0` opens it for
+  other computers in the LAN (default: only this computer, `127.0.0.1`). In the normal start `enabled` and
+  the listen address come from Settings and each port from the amplifier's own row.
 
 ## First start and Settings
 
 Paxx finds its amplifiers by itself. On the first start it looks at the serial ports of the computer (each
 port is opened briefly with DTR/RTS low and asked for its status; only an SPE Expert answers), puts what it
-finds into the list of amplifiers and saves that in `config.json` in the data folder (`%APPDATA%\Paxx\data`
-for the installed app, `data` next to the sources for `npm start`). Every start after that uses the saved
-configuration. If nothing is found (amplifier off, cable out, USB port in an error state), Paxx saves
-nothing and scans again on the next start; the Settings tab can also scan and save at any time. An amplifier that is switched off or a port that is busy does not stop Paxx: the window
-opens, the amplifier shows as offline, and Paxx retries the port every five seconds.
+finds into the list of amplifiers - each with its own PowerGenius XL port (9008, 9009, ...) - and saves that
+in `config.json` in the data folder (`%APPDATA%\Paxx\data` for the installed app, `data` next to the
+sources for `npm start`). Every start after that uses the saved configuration. If nothing is found
+(amplifier off, cable out, USB port in an error state), Paxx saves nothing and scans again on the next
+start; the Settings tab can also scan and save at any time. An amplifier that is switched off or a port that
+is busy does not stop Paxx: the window opens, the amplifier shows as offline, and Paxx retries the port
+every five seconds. An RF-KIT amplifier is added by hand (its network address); Paxx keeps retrying the
+address every two seconds while it does not answer.
 
 The **Settings** tab (next to Panel in the top bar) shows the configuration:
 
-- **Amplifiers** - one row per amplifier with name, COM port and model (Expert 2K-FA / 1.3K-FA).
+- **Amplifiers** - one row per amplifier with **Name**, **Type** (*SPE Expert (serial, COM port)* or
+  *RF-KIT (REST API, network)*), the connection of that type and its **PGXL port**:
+  - SPE Expert: COM port and model (Expert 2K-FA / 1.3K-FA);
+  - RF-KIT: host (IP address or host name), HTTP port (default 8080) and the checkbox *modified REST server
+    (TUNE)* (see the RF-KIT panel above).
+
   **Scan serial ports** looks for SPE amplifiers again and adds new ones; **+ Add amplifier** adds a row by
-  hand (pick the COM port in the row); **Remove** deletes one.
-- **Combined** - tick it when the amplifiers share one combiner (like OpsLog's "Amplificateurs commandés
-  ensemble"): standby/operate, power level and on/off then act on all of them at once and the panel shows
-  one combined view (output power and current added up, temperatures the hottest reading). Under the panel
-  one chip per amplifier shows its own readings - name, connected/offline (red), mode, band, power level,
-  output power and PA temperature - so an amplifier that dropped out or stands on another band or level is
-  visible at once. All commands go to both amplifiers (a combiner needs identical settings) - except the
-  power level, which is chosen per amplifier (see Meters); the readings come from each amplifier's own
-  status. To OpsLog (PowerGenius XL) the group appears as **one** amplifier; that is the same idea as
-  OpsLog's own "commanded together" switch.
-- **PowerGenius XL endpoint** - the TCP port for OpsLog and other PGXL clients (default 9008; `enabled`
-  switches it off). Listen address `127.0.0.1` = this computer only, `0.0.0.0` = other computers in the LAN
-  may connect. The line above the blocks says whether the endpoint is listening.
-- **Save & apply** writes `config.json` and starts the amplifiers and the endpoint with the new setup right
-  away - the window does not need a restart.
+  hand (switch its type to RF-KIT for a network amplifier); **Remove** deletes one.
+- **PowerGenius XL endpoints** - `enabled` switches them off, the listen address `127.0.0.1` means this
+  computer only and `0.0.0.0` lets other computers in the LAN connect. The ports are in the amplifier rows
+  (see above: one port per amplifier, or the first amplifier's port for the whole group while Combiner
+  mode is on). The line above the blocks says which endpoints are listening.
+- **Save & apply** writes `config.json` and starts the amplifiers and the endpoints with the new setup right
+  away - the window does not need a restart. The two global switches (Auto operate, Combiner mode) stay as
+  they are while saving.
 
 ## Screenshots
 
-The picture above is produced by a script, not by hand: `npm run manual` starts a fresh Paxx with the
-simulated SPE 2K-FA, switches it to operate and writes `docs/manual/img/panel.png`.
+The pictures are produced by a script, not by hand: `npm run manual` starts a fresh Paxx with the simulated
+SPE 2K-FA, switches it to operate and writes `docs/manual/img/panel.png`; a second server with three
+simulated amplifiers (two SPE, one RF-KIT) gives `docs/manual/img/panel-3-amplifiers.png`.

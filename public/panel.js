@@ -62,12 +62,20 @@ export function commandText(command) {
   switch (command.type) {
     case 'operate.set':
       return command.operate ? 'Operate' : 'Standby';
+    case 'band.set':
+      return `Band ${command.metres} m`;
     case 'band.step':
       return command.direction === 'up' ? 'Band up' : 'Band down';
+    case 'antenna.set':
+      return `Antenna ${command.antenna}`;
     case 'antenna.next':
       return 'Antenna next';
+    case 'input.set':
+      return `Input ${command.input}`;
     case 'input.next':
       return 'Input next';
+    case 'powerlevel.set':
+      return `Power level ${command.level}`;
     case 'powerlevel.next':
       return 'Power level next';
     case 'tune.start':
@@ -80,6 +88,8 @@ export function commandText(command) {
       return 'Switch off';
     case 'power.on':
       return 'Switch on';
+    case 'error.reset':
+      return 'Error reset';
     default:
       return command.type;
   }
@@ -159,6 +169,83 @@ function spePanel(model) {
   };
 }
 
+/**
+ * RF-KIT RF2K-S: the amplifier's REST API (RFKIT API 0.9.0) has operate/standby, antenna 1-4, error
+ * reset and - on a modified REST server - tune start; it follows the transceiver (no band command),
+ * has no power levels and no power switch. Cells and keys follow AetherSDR's RF-KIT applet.
+ */
+function rfkitPanel() {
+  return {
+    id: 'rfkit-rf2ks',
+    brand: 'RF-KIT',
+    model: 'RF2K-S',
+    subtitle: 'Solid State / LDMOS',
+    // the frequency ("14.200 MHz"), ATU ("Active") and temperature ("31.5°C") cells need more room
+    lcdColumns: 'minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 0.7fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr)',
+    cells: [
+      { label: 'BAND', value: (s) => (s.bandMetres ? `${s.bandMetres} m` : '-') },
+      { label: 'FREQ', value: (s) => (s.frequencyHz ? `${(s.frequencyHz / 1e6).toFixed(3)} MHz` : '-') },
+      { label: 'ANT', value: (s) => num(s.antenna) },
+      { label: 'ATU', value: (s) => (s.atu === 'on' ? 'Active' : s.atu === 'bypass' ? 'Bypass' : '-') },
+      { label: 'OUT', value: (s) => num(s.outputWatts, ' W') },
+      { label: 'SWR', value: (s) => (s.swrAntenna == null ? '-' : s.swrAntenna.toFixed(2)) },
+      { label: 'TEMP', value: (s) => (s.temperatures && s.temperatures.upperC != null ? `${s.temperatures.upperC}\u00b0C` : '-') },
+    ],
+    clusters: [
+      {
+        title: 'Antennas',
+        tone: 'blue',
+        keys: [1, 2, 3, 4].map((n) => ({
+          id: `ant-${n}`,
+          label: `ANT ${n}`,
+          hint: `Select antenna ${n} (the amplifier refuses with 409 when it cannot switch now)`,
+          command: { type: 'antenna.set', antenna: n },
+          needs: (c) => c.antennas >= n,
+          active: (state) => state.antenna === n,
+        })),
+      },
+      {
+        title: 'Controls',
+        tone: 'amber',
+        keys: [
+          {
+            id: 'tune',
+            label: 'TUNE',
+            hint: 'Start the automatic tune (click twice; needs the modified REST server and a carrier)',
+            command: { type: 'tune.start' },
+            needs: (c) => c.tune,
+            confirm: true,
+          },
+          {
+            id: 'reset',
+            label: 'RESET',
+            hint: 'Clear the amplifier error state (click twice)',
+            command: { type: 'error.reset' },
+            needs: (c) => c.errorReset,
+            confirm: true,
+            active: (state) => Boolean(state.faultText || (state.alarms && state.alarms.length)),
+          },
+          {
+            id: 'operate',
+            label: 'OPERATE',
+            hint: 'Toggle standby / operate',
+            command: (state) => ({ type: 'operate.set', operate: state.mode !== 'operate' }),
+            needs: (c) => c.operate,
+            active: (state) => state.mode === 'operate',
+            wide: true,
+            row: 'bottom',
+          },
+        ],
+        leds: [
+          { id: 'on', label: 'ON', on: (snap) => snap.link === 'connected' },
+          { id: 'op', label: 'OP', on: (snap) => Boolean(snap.state && snap.state.mode === 'operate') },
+          { id: 'tx', label: 'TX', on: (snap) => Boolean(snap.state && snap.state.transmitting) },
+        ],
+      },
+    ],
+  };
+}
+
 /** Fallback for amplifiers without their own panel spec (e.g. OM Power, ACOM, Elecraft KPA, PGXL). */
 const genericPanel = {
   id: 'generic',
@@ -184,6 +271,7 @@ const genericPanel = {
         { id: 'input', label: 'INPUT', hint: 'Next input port', command: { type: 'input.next' }, needs: (c) => c.inputs > 1 },
         { id: 'power', label: 'POWER', hint: 'Next power level', command: { type: 'powerlevel.next' }, needs: (c) => c.powerLevels.length > 1 },
         { id: 'tune', label: 'TUNE', hint: 'Start tuning (click twice)', command: { type: 'tune.start' }, needs: (c) => c.tune, confirm: true },
+        { id: 'reset', label: 'RESET', hint: 'Clear the amplifier error state (click twice)', command: { type: 'error.reset' }, needs: (c) => c.errorReset, confirm: true },
         { id: 'on', label: 'ON', hint: 'Switch on', command: { type: 'power.on' }, needs: (c) => c.powerOn },
         { id: 'off', label: 'OFF', hint: 'Switch off', command: { type: 'power.off' }, needs: (c) => c.powerOff },
       ],
@@ -199,6 +287,7 @@ const genericPanel = {
 export const PANEL_SPECS = Object.freeze({
   '2K-FA': spePanel('2K-FA'),
   '1.3K-FA': spePanel('1.3K-FA'),
+  'RF2K-S': rfkitPanel(),
   generic: genericPanel,
 });
 

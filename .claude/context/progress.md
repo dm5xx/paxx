@@ -257,3 +257,38 @@
   SPE Term_2K package (Term_2k_USB, CDM20600, ftd2xx.dll) extracted to %USERPROFILE%\spe-term; D2XX test
   while the VCP port was broken: FT_CreateDeviceInfoList = 1, FT_Open = DEVICE_NOT_OPENED (the port driver
   holds the device); pnputil /restart-device on FTDIBUS\...\0000 restored COM7.
+- 2026-12-19: user answers on the UI redesign (multi-amplifier): (1+2) the Combiner mode switch keeps
+  OPERATE/STANDBY and the power mode in step; (3) yes - the clicked/stepped level wins, in combiner mode
+  only; (4) boxes stacked vertically, each headed by model and COM port; (5) one PGXL endpoint for the group
+  while combiner mode is on, otherwise one endpoint per amplifier (one port each); (6) conditions/activity
+  format ok; (7) `combined` out of the config, one PGXL port per amplifier; prepare for 3-4 amplifiers and
+  add RF-KIT (control interface researched, oriented on AetherSDR). Implemented:
+  config schemaVersion 2 (migration v1->v2: old pgxl.port to the first amplifier, then +1 each; `combined`
+  dropped; kind rfkit-rest with host/httpPort/modifiedServer; pgxlPort per amplifier, 0 = any free port,
+  unique check); CombinerSync (core/amp/CombinerSync.js: operate.set + powerlevel.set on every supporting
+  amplifier, powerlevel.next = step then absolute set of the resulting level - from the read-back state or
+  the capability list - on the others; members without the capability are skipped); runtime switches
+  `combiner` and `autoOperate` (both survive a reconfigure, off after restart); PUT /api/v1/combiner;
+  /api/v1/state now: default amplifier top-level (unchanged) + `amplifiers` full snapshot each (id, name,
+  detail, link, updatedAt, capabilities, state) + `combiner`; `members` gone; PGXL endpoints rebuilt on
+  every combiner toggle (one on the first amplifier's port for the group target `combined`, or one per
+  amplifier with own source `pgxl-<id>` bound to it; PgxlServer got a `source` option); generic model:
+  `error.reset` command, `errorReset` capability, state `faultText` + `frequencyHz`.
+  RF-KIT RF2K-S: vendor REST API (RFKIT API 0.9.0, HTTP/JSON 8080, no login; reading = AetherSDR
+  src/core/RfkitProtocol.cpp + docs/architecture/rfkit-amplifier-design.md): GET /info,/power,/data,/tuner,
+  /antennas,/operate-mode,/operational-interface; PUT /operate-mode, PUT /antennas/active, PUT /tuner
+  {tuner_mode:START} (community-modified server only, opt-in `modifiedServer` -> capability tune),
+  POST /error/reset. Files: adapters/HttpRestClient.js (plain http, body cap 64 KiB, timeout, no redirects),
+  drivers/rfkit/RfkitProtocol.js (codec + helpers), RfkitDriver.js (GET /info handshake, 3 transport
+  failures = link down + readings dropped, retry every 2 s, 250 ms poll of /power + /data + one rotating
+  control endpoint, one serialized queue, read-back on every write, HTTP errors do not drop the link),
+  RfkitSimulator.js (in-memory device + request port for tests/UI). createApp: kinds `rfkit-simulator`,
+  option `rfkitClient` for tests. UI rewritten: one view box per amplifier (head = model + port/host, panel,
+  hint, own meters incl. LOW/MID/HIGH), Global settings card (Auto operate + Combiner mode) replaces the
+  Meters card, Conditions and Activity per amplifier (name prefix), RF-KIT panel spec (ANT 1-4, OPERATE,
+  RESET, TUNE opt-in; cells BAND/FREQ/ANT/ATU/OUT/SWR/TEMP), Settings: type select, host/HTTP port/modified
+  server checkbox, PGXL port per amplifier, no combined checkbox. Tests: 174 node tests (new:
+  combiner-sync, rfkit-protocol, rfkit-driver, rest-client; config/api/app-config/pgxl-endpoint updated),
+  9 + 5 Playwright UI tests (new project `multi` with web-tests/serve-multi.js: 2 SPE + 1 RF-KIT), manual
+  + screenshot panel-3-amplifiers.png. Own choice (revert on request): with combiner mode on the single
+  PGXL endpoint uses the FIRST amplifier's pgxlPort; combiner mode is runtime-only (like auto operate).

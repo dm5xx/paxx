@@ -35,6 +35,7 @@ const TYPES = Object.freeze({
   POWER_OFF: 'power.off',
   POWER_ON: 'power.on',
   BACKLIGHT_SET: 'backlight.set',
+  ERROR_RESET: 'error.reset',
 });
 const COMMAND_TYPES = Object.freeze(Object.values(TYPES));
 
@@ -85,7 +86,7 @@ function parseCommand(raw) {
       if (!PANEL_KEYS.includes(raw.key)) return fail(`key.press: key must be ${PANEL_KEYS.join(', ')}`);
       return { ok: true, command: { type, key: raw.key } };
     default:
-      // antenna.next, input.next, powerlevel.next, tune.start, power.off, power.on carry no field
+      // antenna.next, input.next, powerlevel.next, tune.start, power.off, power.on, error.reset carry no field
       return { ok: true, command: { type } };
   }
 }

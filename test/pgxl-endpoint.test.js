@@ -120,3 +120,41 @@ test('the endpoint validates its arguments and closes cleanly', async () => {
   client.close();
   await app.close(); // harmless
 });
+
+test('several PGXL endpoints on one router: every source talks to its own amplifier', async () => {
+  const { BridgeRouter } = require('../src/core/bridge/BridgeRouter');
+  const { AmplifierService } = require('../src/core/amp/AmplifierService');
+  const { FakeDriver } = require('./fake-driver');
+  const router = new BridgeRouter({ log: () => {} });
+  const drivers = {};
+  for (const id of ['a1', 'a2']) {
+    const driver = new FakeDriver();
+    router.addAmplifier(new AmplifierService({ id, driver, log: () => {} }));
+    driver.emitLink('connected');
+    driver.emitState({ mode: 'operate' });
+    drivers[id] = driver;
+  }
+  const first = new PgxlServer({ router, port: 0, source: 'pgxl-a1' });
+  const second = new PgxlServer({ router, port: 0, source: 'pgxl-a2' });
+  router.bind('pgxl-a1', 'a1');
+  router.bind('pgxl-a2', 'a2');
+  const infoA = await first.listen();
+  const infoB = await second.listen();
+  const clientA = await TestClient.connect(infoA.port);
+  const clientB = await TestClient.connect(infoB.port);
+  try {
+    assert.match(await clientA.request(1, 'status'), /state=IDLE/);
+    drivers.a1.emitState({ mode: 'standby' });
+    drivers.a2.emitState({ mode: 'standby' });
+    assert.match(await clientA.request(2, 'status'), /state=STANDBY/);
+    // operate on the second endpoint changes the second amplifier only
+    assert.match(await clientB.request(3, 'operate=1'), /^R3\|0\|/);
+    assert.deepEqual(drivers.a2.executed, [{ type: 'operate.set', operate: true }]);
+    assert.deepEqual(drivers.a1.executed, []);
+  } finally {
+    clientA.close();
+    clientB.close();
+    await first.close();
+    await second.close();
+  }
+});

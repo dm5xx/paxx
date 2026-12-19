@@ -4,22 +4,43 @@
  * Configuration of Paxx, stored as `config.json` in the data directory (schemaVersion + migrations).
  * Every persisted file carries a `schemaVersion`; a newer schema than the software refuses to load.
  */
-const SCHEMA_VERSION = 1;
-const AMP_KINDS = Object.freeze(['spe-serial']);
+const SCHEMA_VERSION = 2;
+const AMP_KINDS = Object.freeze(['spe-serial', 'rfkit-rest']);
 const SPE_MODELS = Object.freeze(['2K-FA', '1.3K-FA']);
+/** First PGXL port handed to a new amplifier list; every further amplifier gets the next port. */
+const FIRST_PGXL_PORT = 9008;
+/** HTTP port of the RF-KIT REST API (vendor document: 8080). */
+const DEFAULT_RFKIT_HTTP_PORT = 8080;
 
-/** A fresh configuration: no amplifier yet, PGXL endpoint on port 9008 (this computer only). */
+/** A fresh configuration: no amplifier yet, PGXL endpoints allowed on this computer only. */
 function emptyConfig() {
   return {
     schemaVersion: SCHEMA_VERSION,
     amplifiers: [],
-    combined: false,
-    pgxl: { enabled: true, port: 9008, host: '127.0.0.1' },
+    pgxl: { enabled: true, host: '127.0.0.1' },
   };
 }
 
-/** Migrations: STEPS[n] turns schema n into n+1. Add a step for every schema change. */
-const STEPS = Object.freeze({});
+/**
+ * Migrations: STEPS[n] turns schema n into n+1. Add a step for every schema change.
+ * v1 -> v2 (2026-12-19): the combiner became a runtime switch (Combiner mode, no `combined` in the
+ * config); the single global PGXL port became one PGXL port per amplifier (`pgxlPort`, old port to the
+ * first amplifier, next ports after it); amplifiers gained the `rfkit-rest` kind.
+ */
+const STEPS = Object.freeze({
+  1: (cfg) => {
+    const pgxl = cfg.pgxl && typeof cfg.pgxl === 'object' ? cfg.pgxl : {};
+    const base = Number(pgxl.port) === 0 || !Number.isInteger(Number(pgxl.port)) ? FIRST_PGXL_PORT : Number(pgxl.port);
+    const amplifiers = (Array.isArray(cfg.amplifiers) ? cfg.amplifiers : []).map((amp, i) => ({
+      ...amp, kind: amp && amp.kind ? amp.kind : 'spe-serial', pgxlPort: base + i,
+    }));
+    return {
+      schemaVersion: 2,
+      amplifiers,
+      pgxl: { enabled: pgxl.enabled !== false, host: pgxl.host === undefined ? '127.0.0.1' : pgxl.host },
+    };
+  },
+});
 
 /** Applies the migration steps up to the current schema; refuses newer files. */
 function migrate(raw) {
@@ -39,6 +60,51 @@ function migrate(raw) {
   return cfg;
 }
 
+/** One amplifier entry of the config, validated and cleaned (kind-specific fields only). */
+function normalizeAmplifier(amp, i, errors, ids, pgxlPorts) {
+  const where = `amplifiers[${i}]`;
+  if (!amp || typeof amp !== 'object') {
+    errors.push(`${where} must be an object`);
+    return null;
+  }
+  const id = String(amp.id || '').trim();
+  if (!id) errors.push(`${where}.id is required`);
+  else if (ids.has(id)) errors.push(`${where}.id '${id}' is used twice`);
+  ids.add(id);
+  if (!AMP_KINDS.includes(amp.kind)) {
+    errors.push(`${where}.kind must be one of ${AMP_KINDS.join(', ')}`);
+    // report the remaining problems of the entry too (a mistyped kind must not hide missing fields)
+    if (!String(amp.path || '').trim()) errors.push(`${where}.path is required (e.g. COM3)`);
+    const model = String(amp.model || '2K-FA');
+    if (!SPE_MODELS.includes(model)) errors.push(`${where}.model must be one of ${SPE_MODELS.join(', ')}`);
+    return null;
+  }
+  const name = String(amp.name || '').trim() || id;
+  const pgxlPort = Number(amp.pgxlPort === undefined || amp.pgxlPort === null ? FIRST_PGXL_PORT + i : amp.pgxlPort);
+  if (!Number.isInteger(pgxlPort) || pgxlPort < 0 || pgxlPort > 65535) {
+    errors.push(`${where}.pgxlPort must be 0..65535 (0 = any free port)`);
+  } else if (pgxlPort !== 0 && pgxlPorts.has(pgxlPort)) {
+    errors.push(`${where}.pgxlPort ${pgxlPort} is used twice (also by ${pgxlPorts.get(pgxlPort)})`);
+  } else if (pgxlPort !== 0) {
+    pgxlPorts.set(pgxlPort, id);
+  }
+  if (amp.kind === 'spe-serial') {
+    const portPath = String(amp.path || '').trim();
+    if (!portPath) errors.push(`${where}.path is required (e.g. COM3)`);
+    const model = String(amp.model || '2K-FA');
+    if (!SPE_MODELS.includes(model)) errors.push(`${where}.model must be one of ${SPE_MODELS.join(', ')}`);
+    return { id, name, kind: amp.kind, path: portPath, model, pgxlPort };
+  }
+  // rfkit-rest: the amplifier's REST API on the LAN (vendor document RFKIT API 0.9.0)
+  const host = String(amp.host || '').trim();
+  if (!host) errors.push(`${where}.host is required (IP address or host name of the RF-KIT amplifier)`);
+  const httpPort = Number(amp.httpPort === undefined || amp.httpPort === null ? DEFAULT_RFKIT_HTTP_PORT : amp.httpPort);
+  if (!Number.isInteger(httpPort) || httpPort < 1 || httpPort > 65535) {
+    errors.push(`${where}.httpPort must be 1..65535 (default ${DEFAULT_RFKIT_HTTP_PORT})`);
+  }
+  return { id, name, kind: amp.kind, host, httpPort, modifiedServer: Boolean(amp.modifiedServer), pgxlPort };
+}
+
 /**
  * Validates a config object and returns a clean copy with only the known fields.
  * @returns {{ok: true, config: object} | {ok: false, errors: string[]}}
@@ -49,27 +115,13 @@ function normalizeConfig(raw) {
   const amplifiers = [];
   if (!Array.isArray(raw.amplifiers)) errors.push('amplifiers must be an array');
   const ids = new Set();
+  const pgxlPorts = new Map();
   (Array.isArray(raw.amplifiers) ? raw.amplifiers : []).forEach((amp, i) => {
-    const where = `amplifiers[${i}]`;
-    if (!amp || typeof amp !== 'object') {
-      errors.push(`${where} must be an object`);
-      return;
-    }
-    const id = String(amp.id || '').trim();
-    if (!id) errors.push(`${where}.id is required`);
-    else if (ids.has(id)) errors.push(`${where}.id '${id}' is used twice`);
-    ids.add(id);
-    if (!AMP_KINDS.includes(amp.kind)) errors.push(`${where}.kind must be one of ${AMP_KINDS.join(', ')}`);
-    const portPath = String(amp.path || '').trim();
-    if (!portPath) errors.push(`${where}.path is required (e.g. COM3)`);
-    const model = String(amp.model || '2K-FA');
-    if (!SPE_MODELS.includes(model)) errors.push(`${where}.model must be one of ${SPE_MODELS.join(', ')}`);
-    amplifiers.push({ id, name: String(amp.name || '').trim() || id, kind: amp.kind, path: portPath, model });
+    const clean = normalizeAmplifier(amp, i, errors, ids, pgxlPorts);
+    if (clean) amplifiers.push(clean);
   });
   const pgxlRaw = raw.pgxl && typeof raw.pgxl === 'object' ? raw.pgxl : {};
   const enabled = pgxlRaw.enabled !== false;
-  const port = Number(pgxlRaw.port === undefined ? 9008 : pgxlRaw.port);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) errors.push('pgxl.port must be 0..65535 (0 = any free port)');
   const host = String(pgxlRaw.host === undefined || pgxlRaw.host === null ? '127.0.0.1' : pgxlRaw.host).trim();
   if (!host) errors.push('pgxl.host is required');
   if (errors.length) return { ok: false, errors };
@@ -78,8 +130,7 @@ function normalizeConfig(raw) {
     config: {
       schemaVersion: SCHEMA_VERSION,
       amplifiers,
-      combined: Boolean(raw.combined),
-      pgxl: { enabled, port, host },
+      pgxl: { enabled, host },
     },
   };
 }
@@ -122,4 +173,5 @@ class ConfigStore {
 
 module.exports = {
   ConfigStore, SCHEMA_VERSION, AMP_KINDS, SPE_MODELS, STEPS, emptyConfig, migrate, normalizeConfig,
+  FIRST_PGXL_PORT, DEFAULT_RFKIT_HTTP_PORT,
 };

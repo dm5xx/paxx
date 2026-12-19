@@ -209,10 +209,14 @@ the frames came in 2 Read chunks, complete until a device error).
 
 ## Configuration and multi-amplifier setup (no env vars needed)
 
-- `src/core/config/ConfigStore.js`: `schemaVersion: 1`, `{ amplifiers: [{id, name, kind: 'spe-serial', path,
-  model}], combined, pgxl: {enabled, port (0 = any free), host} }`; `normalizeConfig` validates and reports
-  all issues; `migrate` refuses newer schemas (STEPS table for future migrations); ConfigStore load/save via
-  IStore. `src/adapters/JsonFileStore.js` = atomic JSON file store + MemoryStore for tests.
+- `src/core/config/ConfigStore.js` (schemaVersion **2**, 2026-12-19): `{ amplifiers: [{id, name, kind,
+  ...kind fields, pgxlPort}], pgxl: {enabled, host} }`; kinds `spe-serial` (`path`, `model`) and `rfkit-rest`
+  (`host`, `httpPort` (8080), `modifiedServer`); `pgxlPort` per amplifier (0 = any free port, non-zero ports
+  must be unique); no `combined` (Combiner mode is a runtime switch) and no global `pgxl.port` (one PGXL port
+  per amplifier: 9008, 9009, ...). `STEPS[1]` migrates a v1 config (old `pgxl.port` to the first amplifier,
+  +1 each further one; port 0 -> 9008; `combined` dropped). `normalizeConfig` validates and reports all
+  issues; `migrate` refuses newer schemas; ConfigStore load/save via IStore. `src/adapters/JsonFileStore.js`
+  = atomic JSON file store + MemoryStore for tests.
 - `src/drivers/spe-expert/SpeScanner.js`: `probeTransport` (opens 115200 8N1 DTR/RTS low, sends STATUS key,
   waits for a valid status frame) and `scanSpePorts({ makeTransport, list })` over `SerialPort.list()` (the
   helper transport in the real app, see "Serial path on Windows").
@@ -220,29 +224,59 @@ the frames came in 2 Read chunks, complete until a device error).
   interface as AmplifierService; execute on all members in parallel, outcomes combined (CONFIRMED if all
   confirmed, else first non-success with joined reasons); snapshot aggregated (watts/amps summed,
   temperatures/volts/SWR max, warnings/alarms joined, operate only if all operate, link only if all
-  connected); capabilities = intersection (incl. manualTune and panelKeys). The group keeps its
-  `members`; `/api/v1/state` adds `members: [{id, name, link, mode, bandMetres, powerLevel, outputWatts,
-  tempC}]` (null for a single amplifier) and the UI draws one chip per amplifier under the panel
-  (`#amp-members`, red when offline) - the combined view is still ONE PGXL target in OpsLog (decision
-  2026-12-19: one PGXL = the combiner group, like OpsLog's own "commanded together").
+  connected); capabilities = intersection (incl. manualTune, panelKeys, errorReset). Since 2026-12-19 the
+  group is only the **PGXL target while Combiner mode is on** (one endpoint on the first amplifier's port);
+  it is never the router default and does not appear in `state.amplifiers`.
+- `src/core/amp/CombinerSync.js` (2026-12-19): the runtime switch "Combiner mode" and the dispatcher every
+  command source goes through (`runtime.dispatch`, used by `ApiRoutes`, `PgxlServer` via the group target and
+  `AutoOperate`). Off (or fewer than two amplifiers): `router.sendTo(id, raw)` as before. On: `operate.set`
+  and `powerlevel.set` go to every amplifier that supports them (capabilities are respected - an RF-KIT is
+  skipped for power levels, not counted as failure); `powerlevel.next` steps the addressed amplifier and then
+  sets the others to the level it reports (or the next level of its capability list when the state has not
+  arrived yet); everything else (band, antenna, input, tune, keys) is not synced. Outcomes: CONFIRMED if all
+  confirmed, ACCEPTED if only accepted, else the first non-success with reasons labelled by amplifier id.
+  Runtime only (off after restart, preserved across `applyConfig` like auto operate).
 - `src/app/App.js`: normal start (`amplifier` option absent) loads `dataDir/config.json`; if none: scans the
-  serial ports, writes the config (found amps; `combined: found.length > 1`; PGXL on 9008/127.0.0.1) - when
+  serial ports, writes the config (found amps with `pgxlPort` 9008 + i; `pgxl: {enabled: true, host}`) - when
   nothing is found (amp off, cable out) **no config is written** (`normalizeConfig(initial).config` only), so
-  the next start scans again - then
-  starts runtime (router + AmplifierServices or group + drivers + PgxlServer). A port that cannot be opened
-  is retried every `retryMs` (5 s) and does not stop the app (`SpeExpertDriver.start` keeps the driver
-  startable after a failed open). `runtime.applyConfig(raw)` saves and rebuilds the runtime live (hub keeps
-  SSE clients); `runtime.scan`, `runtime.listPorts`. Explicit mode (`amplifier: 'simulator'|'serial'|'none'`)
-  still builds a fixed setup (tests, special runs); pgxlPort default null there.
-- `src/server/ApiRoutes.js`: runtime-based (`runtime.router`, `runtime.hub`); new routes `GET /api/v1/config`
-  (config, editable, ports, pgxl info/error), `PUT /api/v1/config` (400 invalid_json / 400 invalid_config with
-  issues / 409 config_disabled in explicit mode), `POST /api/v1/scan`; `/api/v1/state` carries
-  `amplifiers: [{id, name, link}]`.
+  the next start scans again - then starts runtime: router + one AmplifierService per amplifier (the first is
+  the default target; `runtime.amplifierIds`, `runtime.names`, `runtime.details`), the `combined` group when
+  there are two or more, the `CombinerSync` (`runtime.dispatch`, `runtime.setCombiner`), `AutoOperate`
+  (dispatches through CombinerSync) and the PGXL endpoints (`applyPgxl()`/`rebuildPgxl()`, serialised on
+  `runtime.pgxlChain`: combiner mode on = one endpoint `source: 'pgxl'` bound to `combined` on the first
+  amplifier's port; off = one endpoint per amplifier, `source: 'pgxl-<id>'` bound to that amplifier;
+  `runtime.pgxlEndpoints: [{host, port, target}]`, `runtime.pgxlInfo` = first; the explicit runs
+  `'simulator'|'serial'|'rfkit-simulator'|'none'` keep `pgxl.port` and, with `none`, an unbound endpoint on
+  that port). A serial port that cannot be opened is retried every `retryMs` (5 s); the RF-KIT driver
+  reconnects itself every 2 s. `createDriver(amp)` picks SpeExpertDriver (transport) or RfkitDriver (request
+  function from `HttpRestClient` or the test option `rfkitClient`). `runtime.applyConfig(raw)` saves and
+  rebuilds the runtime live (hub keeps SSE clients); switches `autoOperateWanted`/`combinerWanted` survive it.
+- `src/drivers/rfkit/` (2026-12-19): `RfkitProtocol.js` (codec of the vendor REST API "RFKIT API 0.9.0":
+  parse /info, /power, /data, /tuner, /operate-mode, /antennas (bare array or `{antennas: [...]}`),
+  /operational-interface, error bodies; build PUT bodies; helpers toCelsius/toHz/bandMetres/atuState/
+  activeAntenna), `RfkitDriver.js` (driver port; `request({method, path, body, timeoutMs})` injected -
+  `src/adapters/HttpRestClient.js` in normal operation, `RfkitSimulator.js` in tests: GET /info is the
+  handshake, 3 transport failures in a row = link down + readings cleared + reconnect every 2 s, HTTP error
+  statuses do not count as link loss, 250 ms poll of /power + /data plus one rotating control endpoint, one
+  serialized queue with polls only when nothing else waits, every write read back (operate, antenna,
+  error reset; tune.start only with `allowTune` = config `modifiedServer`), capabilities: operate, bands [],
+  antennas 4, inputs 1, powerLevels [], tune opt-in, errorReset), `RfkitSimulator.js` (in-memory device with
+  `offline`, `latencyMs`, `fault(text)` knobs).
+- `src/server/ApiRoutes.js`: runtime-based (`runtime.router`, `runtime.hub`); routes `GET /api/v1/config`
+  (config, editable, ports, `pgxl` = endpoint list, pgxlError), `PUT /api/v1/config` (400 invalid_json / 400
+  invalid_config with issues / 409 config_disabled in explicit mode), `POST /api/v1/scan`,
+  `PUT /api/v1/auto-operate`, `PUT /api/v1/combiner`; `/api/v1/state` = default amplifier top level
+  (`amplifierId`, `link`, `updatedAt`, `capabilities`, `state` - unchanged for existing clients) +
+  `amplifiers: [{id, name, detail, link, updatedAt, capabilities, state}]` + `autoOperate` + `combiner`;
+  commands go through `runtime.dispatch(targetId | null, command)`.
 - `electron/main.js` + `src/index.js`: normal start = config mode (data dir `%APPDATA%/Paxx/data` resp.
   `./data` or `PAXX_DATA_DIR`); env vars only as overrides (`PAXX_AMPLIFIER` etc.).
-- `public/`: topbar tabs Panel / Settings; Settings view (amp rows with name/port/model, Scan serial ports,
-  + Add amplifier, Remove, Combined checkbox, PGXL enabled/port/host, Save & apply; read-only notice in
-  explicit mode); device subtitle shows the amplifier name.
+- `public/` (2026-12-19): one **view box** per amplifier (`#amp-boxes`, `.amp-box[data-amp]`: head = model +
+  detail (COM port / host:port), panel spec from `panelFor(state.model)` incl. the new RF-KIT RF2K-S panel,
+  hint line, its own meters incl. LOW/MID/HIGH); the **Global settings** card (Auto operate, Combiner mode)
+  replaced the Meters card; Conditions = one line per amplifier; Activity entries prefixed with the
+  amplifier name; settings tab: amp rows with type select (SPE serial / RF-KIT network), kind-specific
+  fields, PGXL port per amplifier, PGXL enabled/host, no combined checkbox.
 
 ## Rule for the future SPE-facing endpoint (user decision 2026-12-19)
 
@@ -254,8 +288,11 @@ however, is the PGXL -> SPE bridge with OpsLog.
 
 ## Next
 
-- Acceptance run on the station PC with the installer: install `Paxx-Setup-0.3.0.exe`, start it (first start
-  scans COM3/COM4), check Settings, then OpsLog as PGXL 127.0.0.1:9008 driving the two 2K-FAs.
-- UI: amplifier selector when several non-combined amps exist (`state.amplifiers`), chapter screenshots for
-  the Settings tab.
+- Acceptance run on the station PC with the installer (0.4.0): start it (config v1 migrates to v2: old PGXL
+  port goes to the first amplifier, the second gets the next port), check the two view boxes, Settings
+  (PGXL ports per amplifier), OpsLog as PGXL on the first amplifier's port 9008; then RF-KIT on real hardware
+  (host/port, `/info`, antenna select, error text) and a mixed rig with Combiner mode.
+- Open points of the RF-KIT REST reading (from AetherSDR's design note §7): unit strings actually sent,
+  `/data` status vocabulary, `false` vs `OFF` tuner mode, real poll latency at 250 ms; D2XX vs REST not
+  investigated (the vendor REST API was chosen).
 - Release procedure (git tag + gh release) when the user asks; code signing / own icon still open.

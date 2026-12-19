@@ -15,6 +15,7 @@ const { TYPES } = require('./commands');
  * @property {boolean} powerOff
  * @property {boolean} powerOn
  * @property {boolean} backlight
+ * @property {boolean} errorReset       clear the amplifier's error state (error.reset)
  */
 
 /**
@@ -58,6 +59,8 @@ function supports(capabilities, command) {
       return Boolean(capabilities.powerOn);
     case TYPES.BACKLIGHT_SET:
       return Boolean(capabilities.backlight);
+    case TYPES.ERROR_RESET:
+      return Boolean(capabilities.errorReset);
     default:
       return false;
   }

@@ -27,29 +27,25 @@
 
   <main class="content">
     <div id="view-panel">
-      <section class="card" aria-labelledby="panel-title">
-        <div class="card-head">
-          <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="panel-title">Front panel</h2></div>
-          <span class="card-meta" id="panel-model"></span>
-        </div>
-        <div class="card-body">
-          <div id="panel-body"></div>
-          <div class="hint" id="hint" role="status"></div>
-          <div class="amp-members" id="amp-members" hidden></div>
-          <div class="auto-operate">
-            <button class="auto-btn" id="btn-auto-operate" type="button" aria-pressed="false">Auto operate</button>
-            <span class="muted" id="auto-operate-status" role="status">off</span>
-          </div>
-        </div>
-      </section>
+      <!-- one view box per amplifier (panel, meters and hint), built by app.js -->
+      <div id="amp-boxes"></div>
 
-      <section class="card" aria-labelledby="meters-title">
+      <section class="card" aria-labelledby="global-title">
         <div class="card-head">
-          <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="meters-title">Meters</h2></div>
-          <span class="card-meta">live values</span>
+          <div class="card-title-row"><span class="chevron" aria-hidden="true">&#9662;</span><h2 class="card-title" id="global-title">Global settings</h2></div>
+          <span class="card-meta">act on every amplifier</span>
         </div>
         <div class="card-body">
-          <div class="tiles" id="meter-tiles"></div>
+          <div class="global-switches">
+            <div class="global-item">
+              <button class="auto-btn" id="btn-auto-operate" type="button" aria-pressed="false">Auto operate</button>
+              <span class="muted" id="auto-operate-status" role="status">off</span>
+            </div>
+            <div class="global-item">
+              <button class="auto-btn" id="btn-combiner" type="button" aria-pressed="false">Combiner mode</button>
+              <span class="muted" id="combiner-status" role="status">off</span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -59,7 +55,7 @@
           <span class="card-meta" id="conditions-meta"></span>
         </div>
         <div class="card-body">
-          <div class="chips" id="conditions"></div>
+          <div id="conditions"></div>
         </div>
       </section>
 
@@ -81,10 +77,10 @@
           <span class="card-meta" id="settings-meta"></span>
         </div>
         <div class="card-body settings">
-          <div class="settings-line"><span class="settings-label">PGXL endpoint</span><span id="pgxl-status" class="muted">-</span></div>
+          <div class="settings-line"><span class="settings-label">PGXL endpoints</span><span id="pgxl-status" class="muted">-</span></div>
 
           <div class="settings-block">
-            <div class="settings-head">Amplifiers</div>
+            <div class="settings-head">Amplifiers (SPE Expert on a COM port, RF-KIT over the network; each with its own PGXL port)</div>
             <div id="amp-rows" class="amp-rows"></div>
             <div class="settings-actions">
               <button class="btn" id="btn-scan" type="button">Scan serial ports</button>
@@ -93,15 +89,13 @@
             </div>
           </div>
 
-          <label class="check"><input type="checkbox" id="cfg-combined">
-            Combined: standby/operate/on/off act on all amplifiers at once (one combiner)</label>
-
           <div class="settings-block">
-            <div class="settings-head">PowerGenius XL endpoint (TCP, for OpsLog and other PGXL clients)</div>
+            <div class="settings-head">PowerGenius XL endpoints (TCP, for OpsLog and other PGXL clients)</div>
             <label class="check"><input type="checkbox" id="cfg-pgxl-enabled"> enabled</label>
-            <label class="field">Port <input type="number" id="cfg-pgxl-port" min="0" max="65535" step="1"></label>
             <label class="field">Listen address <input type="text" id="cfg-pgxl-host" size="16"></label>
-            <div class="muted">127.0.0.1 = this computer only; 0.0.0.0 = other computers in the LAN may connect.</div>
+            <div class="muted">127.0.0.1 = this computer only; 0.0.0.0 = other computers in the LAN may connect. One
+              endpoint per amplifier on its own port; with Combiner mode on, one endpoint on the first amplifier's
+              port serves all amplifiers together.</div>
           </div>
 
           <div class="settings-actions">

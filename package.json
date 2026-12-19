@@ -1,8 +1,8 @@
 {
   "name": "paxx",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "Paxx: Electron app and bridge for amateur-radio linear amplifiers (SPE Expert 2K-FA control panel + HTTP API + PowerGenius XL emulation)",
+  "description": "Paxx: Electron app and bridge for amateur-radio linear amplifiers (SPE Expert and RF-KIT control panels + HTTP API + PowerGenius XL emulation)",
   "license": "MIT",
   "main": "electron/main.js",
   "productName": "Paxx",

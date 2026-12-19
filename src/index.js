@@ -2,16 +2,16 @@
 
 // Standalone entry (Docker, a terminal, tests by hand): `node src/index.js`.
 // The Electron shell (electron/main.js) starts the same app inside the main process.
-// Environment: PAXX_PORT, PAXX_HOST, PAXX_DATA_DIR, PAXX_AMPLIFIER (simulator | serial | none),
-// PAXX_SERIAL_PORT (e.g. COM5 for PAXX_AMPLIFIER=serial), PAXX_PGXL_PORT (default 9008, 'off' disables),
-// PAXX_PGXL_HOST (default 127.0.0.1, e.g. 0.0.0.0 for clients on the LAN).
+// Environment: PAXX_PORT, PAXX_HOST, PAXX_DATA_DIR, PAXX_AMPLIFIER (simulator | serial | rfkit-simulator |
+// none), PAXX_SERIAL_PORT (e.g. COM5 for PAXX_AMPLIFIER=serial), PAXX_PGXL_PORT (default 9008, 'off'
+// disables), PAXX_PGXL_HOST (default 127.0.0.1, e.g. 0.0.0.0 for clients on the LAN).
 const { createApp } = require('./app/App');
 const pkg = require('../package.json');
 
 async function main() {
   // Normal start: data/config.json decides (first start scans the serial ports for SPE amplifiers).
-  // Overrides for special runs: PAXX_AMPLIFIER (simulator | serial | none), PAXX_SERIAL_PORT,
-  // PAXX_PGXL_PORT (when PAXX_AMPLIFIER is set), PAXX_PGXL_HOST; PAXX_DATA_DIR for the data directory.
+  // Overrides for special runs: PAXX_AMPLIFIER (simulator | serial | rfkit-simulator | none),
+  // PAXX_SERIAL_PORT, PAXX_PGXL_PORT (when PAXX_AMPLIFIER is set), PAXX_PGXL_HOST; PAXX_DATA_DIR.
   const path = require('node:path');
   const options = {
     dataDir: process.env.PAXX_DATA_DIR || path.join(process.cwd(), 'data'),

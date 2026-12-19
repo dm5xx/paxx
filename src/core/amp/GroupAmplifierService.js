@@ -105,6 +105,7 @@ class GroupAmplifierService extends EventEmitter {
       powerOff: all('powerOff'),
       powerOn: all('powerOn'),
       backlight: all('backlight'),
+      errorReset: all('errorReset'),
     };
   }
 

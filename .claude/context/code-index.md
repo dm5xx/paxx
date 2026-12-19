@@ -10,6 +10,9 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/adapters/
 
+- HttpRestClient.js (71)
+  decl: `request`
+  exports: `{ request, MAX_BODY_BYTES, DEFAULT_TIMEOUT_MS };`
 - JsonFileStore.js (57)
   decl: `JsonFileStore`, `MemoryStore`
   exports: `{ JsonFileStore, MemoryStore };`
@@ -22,7 +25,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/app/
 
-- App.js (290)
+- App.js (399)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -36,13 +39,16 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - AmplifierService.js (111)
   decl: `AmplifierService`
   exports: `{ AmplifierService };`
-- GroupAmplifierService.js (139)
+- CombinerSync.js (150)
+  decl: `combineOutcomes`, `CombinerSync`
+  exports: `{ CombinerSync, combineOutcomes, SYNCED_TYPES };`
+- GroupAmplifierService.js (140)
   decl: `combineResults`, `aggregateStates`, `GroupAmplifierService`
   exports: `{ GroupAmplifierService, combineResults, aggregateStates };`
 
 ### src/core/automation/
 
-- AutoOperate.js (149)
+- AutoOperate.js (150)
   decl: `AutoOperate`
   exports: `{ AutoOperate, DEFAULT_THRESHOLD_WATTS, DEFAULT_HOLD_MS };`
 
@@ -57,16 +63,16 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/core/config/
 
-- ConfigStore.js (125)
-  decl: `emptyConfig`, `migrate`, `normalizeConfig`, `ConfigStore`
+- ConfigStore.js (177)
+  decl: `emptyConfig`, `migrate`, `normalizeAmplifier`, `normalizeConfig`, `ConfigStore`
   exports: `{`
 
 ### src/core/model/
 
-- capabilities.js (66)
+- capabilities.js (69)
   decl: `supports`
   exports: `{ supports };`
-- commands.js (96)
+- commands.js (97)
   decl: `fail`, `parseCommand`
   exports: `{`
 - conditions.js (32)
@@ -74,9 +80,21 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - outcomes.js (37)
   decl: `result`, `isFinal`
   exports: `{ OUTCOME, PHASES, result, isFinal };`
-- state.js (71)
+- state.js (75)
   decl: `emptyState`, `copyState`
   exports: `{ MODE, LINK, emptyState, copyState };`
+
+### src/drivers/rfkit/
+
+- RfkitDriver.js (426)
+  decl: `capabilitiesFor`, `RfkitDriver`
+  exports: `{`
+- RfkitProtocol.js (242)
+  decl: `parseObject`, `isNumber`, `str`, `valueOf`, `parseInfo`, `parsePower`, `parseData`, `parseTuner`, `parseOperateMode`, `parseInterface`, `parseAntennaEntry`, `parseAntennas`, `parseError`, `buildOperateBody`, `buildAntennaBody`, `buildTunerStartBody`, `toCelsius`, `toHz`, `bandMetres`, `atuState`, `activeAntenna`
+  exports: `{`
+- RfkitSimulator.js (168)
+  decl: `RfkitSimulator`
+  exports: `{ RfkitSimulator, INTERNAL_ANTENNAS };`
 
 ### src/drivers/spe-expert/
 
@@ -100,7 +118,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/endpoints/pgxl/
 
-- PgxlServer.js (182)
+- PgxlServer.js (185)
   decl: `PgxlServer`
   exports: `{`
 - PgxlStatusFormatter.js (83)
@@ -109,8 +127,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/server/
 
-- ApiRoutes.js (205)
-  decl: `health`, `memberDetails`, `statePayload`, `commandHandler`, `eventsHandler`, `configHandler`, `saveConfigHandler`, `autoOperateHandler`, `buildApiRoutes`
+- ApiRoutes.js (226)
+  decl: `health`, `amplifierPayload`, `statePayload`, `commandHandler`, `eventsHandler`, `configHandler`, `saveConfigHandler`, `autoOperateHandler`, `combinerHandler`, `buildApiRoutes`
   exports: `{ API_VERSION, SOURCE, SSE_HEARTBEAT_MS, buildApiRoutes, health, statePayload };`
 - HttpServer.js (158)
   decl: `HttpServer`, `readBody`, `sendJson`
@@ -126,12 +144,12 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### public/
 
-- app.js (634)
-  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `applySnapshot`, `updateAutoOperate`, `toggleAutoOperate`, `updateMembers`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `levelButton`, `renderLevelChoices`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`, `showView`, `loadSettings`, `renderAmpRow`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
-- index.html (117)
-- panel.js (209)
-  decl: `num`, `hasKey`, `spePanel`
-- style.css (249)
+- app.js (814)
+  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `ampById`, `applySnapshot`, `updateHeader`, `updateAutoOperate`, `toggleAutoOperate`, `updateCombiner`, `toggleCombiner`, `updateConditions`, `createBox`, `buildMeters`, `updateBox`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `updateMeters`, `setHint`, `armKey`, `clearPendingConfirm`, `onKey`, `runKey`, `addActivityEntry`, `renderActivity`, `send`, `showView`, `loadSettings`, `convertAmp`, `renderAmpRow`, `endpointTargetName`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
+- index.html (111)
+- panel.js (298)
+  decl: `num`, `hasKey`, `spePanel`, `rfkitPanel`
+- style.css (267)
 
 ### tools/
 
@@ -154,16 +172,18 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 - amplifier-service.test.js (159)
   decl: `makeService`
-- api.test.js (241)
+- api.test.js (271)
   decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
-- app-config.test.js (247)
-  decl: `wiredPortClass`
+- app-config.test.js (368)
+  decl: `wiredPortClass`, `post`, `putCombiner`
 - auto-operate.test.js (95)
   decl: `sleep`, `makeRig`, `state`
 - bridge-router.test.js (104)
   decl: `makeAmp`
 - capabilities-state.test.js (67)
-- config.test.js (84)
+- combiner-sync.test.js (189)
+  decl: `makeRig`, `types`
+- config.test.js (135)
 - early-reply.test.js (83)
   decl: `sleep`, `makeGate`
 - fake-driver.js (51)
@@ -181,12 +201,17 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - parallel-sources.test.js (57)
 - pgxl-endpoint-outcomes.test.js (93)
   decl: `fakeRouterServer`
-- pgxl-endpoint.test.js (122)
+- pgxl-endpoint.test.js (160)
 - pgxl-helpers.js (92)
   decl: `sleep`, `TestClient`, `waitState`, `startEndpoint`
   exports: `{ TestClient, waitState, startEndpoint, sleep };`
 - pgxl-replay.test.js (55)
   decl: `commandsOf`
+- rest-client.test.js (104)
+  decl: `withServer`
+- rfkit-driver.test.js (474)
+  decl: `sleep`, `until`, `makeDriver`, `connected`, `withOverride`, `json`
+- rfkit-protocol.test.js (137)
 - scanner.test.js (157)
   decl: `fakePortClass`, `transportFor`
 - serial-helper-transport.test.js (147)
@@ -210,8 +235,9 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 ### Constants
 
 - ALARM_IDS = Object.freeze(Object.values(ALARMS))  (src/core/model/conditions.js)
-- AMPLIFIER_KINDS = Object.freeze(['simulator', 'serial', 'none'])  (src/app/App.js)
-- AMP_KINDS = Object.freeze(['spe-serial'])  (src/core/config/ConfigStore.js)
+- AMPLIFIER_KINDS = Object.freeze(['simulator', 'serial', 'rfkit-simulator', 'none'])  (src/app/App.js)
+- AMP_KINDS = Object.freeze(['spe-serial', 'rfkit-rest'])  (src/core/config/ConfigStore.js)
+- ANTENNA_STATES = Object.freeze(['ACTIVE', 'AVAILABLE', 'DISABLED'])  (src/drivers/rfkit/RfkitProtocol.js)
 - API_VERSION = 1  (src/server/ApiRoutes.js)
 - ATU_BY_CHAR = Object.freeze({ a: 'on', b: 'bypass', t: 'tunable' })  (src/drivers/spe-expert/status.js)
 - BAND_CODES = Object.freeze(Object.fromEntries(Object.entries(SPE_BAND_METRES).map(([code, ...  (src/drivers/spe-expert/status.js)
@@ -221,30 +247,45 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - COMMAND_TYPES = Object.freeze(Object.values(TYPES))  (src/core/model/commands.js)
 - DAY_MS = 24 * 60 * 60 * 1000  (electron/main.js)
 - DEFAULT_HOLD_MS = 2000  (src/core/automation/AutoOperate.js)
+- DEFAULT_HTTP_PORT = 8080  (src/drivers/rfkit/RfkitProtocol.js)
+- DEFAULT_RFKIT_HTTP_PORT = 8080  (src/core/config/ConfigStore.js)
 - DEFAULT_THRESHOLD_WATTS = 1  (src/core/automation/AutoOperate.js)
+- DEFAULT_TIMEOUT_MS = 4000  (src/adapters/HttpRestClient.js)
 - DIRECTIONS = Object.freeze(['up', 'down'])  (src/core/model/commands.js)
 - DISPLAY_FRAME_BYTES = 371  (src/drivers/spe-expert/frames.js)
 - ECHO_TIMEOUT_MS = 1000  (src/drivers/spe-expert/SpeExpertDriver.js)
+- FAIL_LIMIT = 3  (src/drivers/rfkit/RfkitDriver.js)
 - FAIL_LIMIT = 3  (src/drivers/spe-expert/SpeExpertDriver.js)
 - FAKE_HELPER = path.join(__dirname, 'fake-serial-helper.js')  (test/serial-helper-transport.test.js)
 - FAST = { pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs...  (test/spe-driver.test.js)
 - FAST = { pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs...  (test/spe-helpers.js)
 - FIELD_COUNT = 19  (src/drivers/spe-expert/status.js)
 - FILE_FLOOR = 60  (tools/coverage-gate.js)
+- FIRST_PGXL_PORT = 9008  (src/core/config/ConfigStore.js)
+- GROUP_ID = 'combined'  (src/app/App.js)
 - GUIDE_CSV = 'C,20K,S,R,x,1,00,1a,0r,L,0000, 0.00, 0.00, 0.0, 0.0,033,000,000,N,N'  (test/spe-status.test.js)
 - HELPER_REL = path.join('resources', 'SerialHelper.exe')  (src/adapters/SerialHelperTransport.js)
+- INTERNAL_ANTENNAS = 4  (src/drivers/rfkit/RfkitSimulator.js)
 - KEY_NAMES = Object.freeze(Object.fromEntries(Object.entries(KEYS).map(([name, code]) => [...  (src/drivers/spe-expert/keys.js)
 - MAINS_VOLTS = 230  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - MAX_ANTENNAS = 6  (src/core/model/commands.js)
+- MAX_BODY_BYTES = 64 * 1024  (src/adapters/HttpRestClient.js)
 - MAX_BODY_BYTES = 64 * 1024  (src/server/HttpServer.js)
+- MAX_EXTERNAL_PORT = 16  (src/drivers/rfkit/RfkitProtocol.js)
 - MAX_INPUTS = 2  (src/core/model/commands.js)
+- MAX_INTERNAL_ANTENNA = 4  (src/drivers/rfkit/RfkitProtocol.js)
+- MIN_EXTERNAL_PORT = 1  (src/drivers/rfkit/RfkitProtocol.js)
+- MIN_INTERNAL_ANTENNA = 1  (src/drivers/rfkit/RfkitProtocol.js)
 - MISS_RETRY_MS = 150  (src/drivers/spe-expert/SpeExpertDriver.js)
+- MODEL = 'RF2K-S'  (src/drivers/rfkit/RfkitDriver.js)
 - MODEL_BY_ID = Object.freeze({ '20K': '2K-FA', '13K': '1.3K-FA' })  (src/drivers/spe-expert/status.js)
+- NO_POWER_WATTS = 1  (src/drivers/rfkit/RfkitDriver.js)
 - NO_RF_DBM = 30  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - NO_RF_RETURN_LOSS = -60  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - OK_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/bridge/EarlyReply.js)
 - PANEL_KEYS = Object.freeze(['display', 'cat', 'left', 'right', 'set'])  (src/core/model/commands.js)
 - PHASES = Object.freeze(Object.values(OUTCOME))  (src/core/model/outcomes.js)
+- POLL_INTERVAL_MS = 250  (src/drivers/rfkit/RfkitDriver.js)
 - POLL_INTERVAL_MS = 500  (src/drivers/spe-expert/SpeExpertDriver.js)
 - POWER_CYCLE = Object.freeze(['L', 'M', 'H'])  (src/drivers/spe-expert/SpeSimulator.js)
 - POWER_LEVELS = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/core/model/commands.js)
@@ -254,10 +295,13 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/drivers/spe-expert/SpeExpertDriver.js)
 - PROTOCOL_VERSION = '3.9.9'  (src/endpoints/pgxl/PgxlServer.js)
 - PUBLIC_DIR = path.join(__dirname, '..', '..', 'public')  (src/app/App.js)
+- RECONNECT_MS = 2000  (src/drivers/rfkit/RfkitDriver.js)
 - RECONNECT_MS = 2000  (src/drivers/spe-expert/SpeExpertDriver.js)
 - REMOTE_ON = { line: 'dtr', activeLevel: true, pulseMs: 5 }  (test/spe-driver-power.test.js)
+- REQUEST_TIMEOUT_MS = 4000  (src/drivers/rfkit/RfkitDriver.js)
 - RETRY_MS = 5000  (src/app/App.js)
-- SCHEMA_VERSION = 1  (src/core/config/ConfigStore.js)
+- ROTATING_PATHS = Object.freeze(['/operate-mode', '/antennas', '/tuner', '/operational-interfac...  (src/drivers/rfkit/RfkitDriver.js)
+- SCHEMA_VERSION = 2  (src/core/config/ConfigStore.js)
 - SOURCE = 'http'  (src/server/ApiRoutes.js)
 - SOURCE = 'pgxl'  (src/endpoints/pgxl/PgxlServer.js)
 - SPE_MODELS = Object.freeze(['2K-FA', '1.3K-FA'])  (src/core/config/ConfigStore.js)
@@ -266,13 +310,16 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - STATUS_PAYLOAD_BYTES = 67  (src/drivers/spe-expert/frames.js)
 - STATUS_TIMEOUT_MS = 1000  (src/drivers/spe-expert/SpeExpertDriver.js)
 - STATUS_TRIES = 2  (src/drivers/spe-expert/SpeExpertDriver.js)
-- STEPS = Object.freeze({})  (src/core/config/ConfigStore.js)
+- SUCCESS_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/amp/CombinerSync.js)
 - SUCCESS_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/amp/GroupAmplifierService.js)
+- SYNCED_TYPES = Object.freeze([TYPES.OPERATE_SET, TYPES.POWERLEVEL_SET, TYPES.POWERLEVEL_NEXT])  (src/core/amp/CombinerSync.js)
 - SYNC_AMP = 0xaa  (src/drivers/spe-expert/frames.js)
 - SYNC_AMP_BYTES = Buffer.from([SYNC_AMP, SYNC_AMP, SYNC_AMP])  (src/drivers/spe-expert/frames.js)
 - SYNC_HOST = 0x55  (src/drivers/spe-expert/frames.js)
 - SYNC_HOST_BYTES = Buffer.from([SYNC_HOST, SYNC_HOST, SYNC_HOST])  (src/drivers/spe-expert/frames.js)
+- TUNER_MODES = Object.freeze(['AUTO', 'MANUAL', 'BYPASS', 'OFF'])  (src/drivers/rfkit/RfkitProtocol.js)
 - TUNER_PARTS = Object.freeze(['l', 'c'])  (src/core/model/commands.js)
+- TUNER_SETUPS = Object.freeze(['CL', 'LC', 'NOT TUNED', 'BYPASS'])  (src/drivers/rfkit/RfkitProtocol.js)
 - TYPE_ACK = 0x01  (src/drivers/spe-expert/frames.js)
 - TYPE_DISPLAY = 0x6a  (src/drivers/spe-expert/frames.js)
 - TYPE_STATUS = 0x43  (src/drivers/spe-expert/frames.js)

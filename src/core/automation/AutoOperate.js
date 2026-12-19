@@ -16,21 +16,22 @@ const DEFAULT_HOLD_MS = 2000;
  *   switch the amplifier / the whole group to operate (`operate.set true`) - never while RF is present.
  * - An amplifier that already operates is left alone.
  *
- * The switch is a normal router command from the `auto` source (the default target: with `combined`
- * the group, so every amplifier switches).
+ * The switch goes through `dispatch` (the app's CombinerSync, so with combiner mode on every amplifier
+ * switches); without it, a normal router command from the `auto` source to the default target.
  */
 class AutoOperate {
   /**
-   * @param {{router: object, source?: string, thresholdWatts?: number, holdMs?: number,
-   *          timers?: object, log?: Function}} options
+   * @param {{router: object, source?: string, dispatch?: Function, thresholdWatts?: number, holdMs?: number,
+   *          timers?: object, log?: Function, onChange?: Function}} options
    */
   constructor({
-    router, source = 'auto', thresholdWatts = DEFAULT_THRESHOLD_WATTS, holdMs = DEFAULT_HOLD_MS,
+    router, source = 'auto', dispatch = null, thresholdWatts = DEFAULT_THRESHOLD_WATTS, holdMs = DEFAULT_HOLD_MS,
     timers = DEFAULT_TIMERS, log = () => {}, onChange = null,
   } = {}) {
     if (!router) throw new Error('router is required');
     this.router = router;
     this.source = source;
+    this.dispatch = typeof dispatch === 'function' ? dispatch : (command) => this.router.send(this.source, command);
     this.thresholdWatts = thresholdWatts;
     this.holdMs = holdMs;
     this.timers = timers;
@@ -113,7 +114,7 @@ class AutoOperate {
     }
   }
 
-  /** The power stayed away for holdMs: switch to operate (with combined: every amplifier). */
+  /** The power stayed away for holdMs: switch to operate (with combiner mode: every amplifier). */
   async quietEnded() {
     if (!this.enabled || !this.armed) return;
     const state = this.currentState();
@@ -129,7 +130,7 @@ class AutoOperate {
     this.reset();
     this.log('auto operate: power is gone - switching to operate');
     try {
-      const res = await this.router.send(this.source, { type: 'operate.set', operate: true });
+      const res = await this.dispatch({ type: 'operate.set', operate: true });
       if (res.phase !== OUTCOME.CONFIRMED && res.phase !== OUTCOME.ACCEPTED) {
         this.log(`auto operate: operate.set answered ${res.phase}${res.reason ? `: ${res.reason}` : ''}`);
       }
