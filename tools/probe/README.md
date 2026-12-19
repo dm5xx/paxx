@@ -26,9 +26,24 @@ the port must not pulse them and it does not), sends only the STATUS key (`55 55
 and writes every received byte chunk to the log as hex (`RX <ms> <len> <hex bytes>`). It sends no other key,
 so it changes nothing on the amplifier.
 
-If the port does not open or another program holds it, the log contains an `# error:` line - send that log
-too. The log is decoded on the Paxx side with `node tools/spe-replay.js spe-probe.log` (same frame decoder
-and status parser as the driver).
+**Checking the result right on the screen.** At the end the probe prints a summary of what it received:
+
+```
+# summary: rx_bytes=1520 status_frames=18 checksum_ok=18 checksum_bad=0
+# status: ,20K,S,R,x,1,00,1a,0r,L,0000, 0.00, 0.00, 0.0, 0.0,033,000,000,N,N,
+# communication works: valid status frames received
+```
+
+`# communication works: valid status frames received` plus a `# status:` line means the wiring, baud rate and
+protocol are fine. `# no bytes received` means wrong COM port, amplifier off or another program holds the
+port; `# bytes received but no valid status frame` means wrong baud rate. The whole output goes into the log
+(also with the 4th parameter: `spe-probe.cmd COM3 10 115200 spe-probe.log`), so send the log in every case.
+
+Without an amplifier at hand: `spe-probe.cmd -SelfTest` checks the frame scanner with a built-in sample
+(`selftest ok: frames=1 ...`).
+
+The log is decoded on the Paxx side with `node tools/spe-replay.js spe-probe.log` (same frame decoder and
+status parser as the driver).
 
 ## PowerGenius XL capture (OpsLog configured as PGXL)
 
