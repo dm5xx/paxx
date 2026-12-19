@@ -197,6 +197,9 @@
   simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
   panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher
   specificity than `.key.is-active` - the active look needs `.is-active:hover` too.
+- 2026-12-19: user asked to rebuild; E: (USB stick) was mounted -> fresh 0.3.0 installer
+  (dist/Paxx-Setup-0.3.0.exe, 122,986,124 bytes, 20:22:09) copied to E:\paxx\Paxx-Setup-0.3.0.exe
+  (+ latest.yml) and Downloads.
 - 2026-12-19: user: "everything double except choosing low/mid/high" + new global "Auto operate" button:
   monitor output power; RF seen while the amplifiers are not operating -> wait until the power is gone ->
   switch the amplifier(s) on [operate]. Built: per-amplifier commands (combined members registered in the
