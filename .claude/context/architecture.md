@@ -50,6 +50,10 @@ electron/main.js    Electron shell: starts the server in the main process, windo
   OPERATE toggle, ...). ACK only echoes the key; the truth is the 67-byte CSV status (`90` request):
   ID, S/O, R/T, bank, input, band 00=160m..10=6m, TX ant, RX ant, power level L/M/H, watts, SWR ATU, SWR ANT,
   V, I, temp upper/lower/combiner, warning letter, alarm letter. No ON command: on/off uses remote-on lines.
+  Real 2K-FA over USB (2026-12-19, station PC): status reply **76 bytes** = `AA AA AA 43` + CSV with a leading
+  AND trailing comma + chkLo chkHi + `2C 0D 0A`; reply latency ~85-90 ms; band code 07 = 15 m, all three
+  temperatures present, MID level in standby; DTR/RTS low on open changed nothing. Regression fixture:
+  `test/fixtures/spe-2kfa-status-frame.hex`.
 - PGXL: TCP 9008; banner `V<a.b.c>`; `C<seq>|<cmd><CR>` -> `R<seq>|<hex>|<message>` (0 = OK);
   async `S<0>|key=value ...`. Status units: fwd dBm, swr = return loss dB (negative), temp C, id A, vdd/vac V.
   OpsLog (acceptance client): PGXL brand over direct TCP, operate/standby, fault display, fan mode

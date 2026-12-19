@@ -8,6 +8,9 @@ const {
 const { formatStatusPayload, SpeSimulator } = require('../src/drivers/spe-expert/SpeSimulator');
 const { MODE } = require('../src/core/model/state');
 const { WARNINGS, ALARMS } = require('../src/core/model/conditions');
+const { AmpFrameDecoder } = require('../src/drivers/spe-expert/frames');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const GUIDE_CSV = 'C,20K,S,R,x,1,00,1a,0r,L,0000, 0.00, 0.00, 0.0, 0.0,033,000,000,N,N';
 
@@ -126,6 +129,36 @@ test('toGenericState handles standby, 1.3K-FA, unknown ids and letters and every
   assert.equal(state.atu, null);
   assert.equal(state.powerLevel, null);
   assert.equal(state.antenna, null);
+  assert.deepEqual(state.warnings, []);
+  assert.deepEqual(state.alarms, []);
+});
+
+// Real 2K-FA over USB, captured with tools/probe/spe-probe.ps1 on the station PC (COM3, 115200 8N1,
+// 2026-12-19, status key 0x90). The payload is `,20K,S,R,x,1,07,1a,0r,M,0000, 0.00, 0.00, 0.0, 0.0, 28, 28,
+// 26,N,N,` (leading and trailing comma), then the two checksum bytes, then `2C 0D 0A`.
+test('a real 2K-FA status frame from the station PC decodes (USB, 2026-12-19)', () => {
+  const hex = fs.readFileSync(path.join(__dirname, 'fixtures', 'spe-2kfa-status-frame.hex'), 'utf8').trim();
+  const frame = Buffer.from(hex, 'hex');
+  assert.equal(frame.length, 76);
+  const frames = new AmpFrameDecoder().push(frame);
+  assert.equal(frames.length, 1);
+  assert.equal(frames[0].type, 'status');
+  const status = parseStatus(frames[0].payload);
+  assert.equal(status.id, '20K');
+  assert.equal(status.modeLetter, 'S');
+  assert.equal(status.bandCode, '07');
+  assert.equal(status.powerLevelLetter, 'M');
+  assert.deepEqual([status.tempUpper, status.tempLower, status.tempCombiner], [28, 28, 26]);
+  const state = toGenericState(status);
+  assert.equal(state.model, '2K-FA');
+  assert.equal(state.mode, MODE.STANDBY);
+  assert.equal(state.bandMetres, 15);
+  assert.equal(state.antenna, 1);
+  assert.equal(state.atu, 'on');
+  assert.equal(state.rxAntenna, null);
+  assert.equal(state.input, 1);
+  assert.equal(state.powerLevel, 'MID');
+  assert.deepEqual(state.temperatures, { upperC: 28, lowerC: 28, combinerC: 26 });
   assert.deepEqual(state.warnings, []);
   assert.deepEqual(state.alarms, []);
 });

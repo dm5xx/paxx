@@ -147,7 +147,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   exports: `{ FAST, waitFor, setup, framedStatus };`
 - spe-replay.test.js (64)
   decl: `hex`
-- spe-status.test.js (131)
+- spe-status.test.js (164)
 
 ### Constants
 
