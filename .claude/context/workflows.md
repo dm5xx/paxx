@@ -6,6 +6,8 @@
 | Run server | `npm start` | standalone, prints the URL (port 0 = free port; `PAXX_PORT`, `PAXX_HOST`, `PAXX_DATA_DIR`) |
 | Run with the real SPE | `PAXX_AMPLIFIER=serial PAXX_SERIAL_PORT=COM5 npm start` | also `PAXX_AMPLIFIER=none`; start fails when the port cannot be opened |
 | Probe the real SPE (read only) | `node tools/spe-probe.js COM5 5` | opens with DTR/RTS low, only sends the STATUS key (0x90), prints the decoded state |
+| Probe on the station PC | `tools\probe\spe-probe.cmd -List`, then `tools\probe\spe-probe.cmd COM3 10 > spe-probe.log` | PowerShell, no install needed; writes RX hex lines; copy the folder |
+| Decode a probe log | `node tools/spe-replay.js spe-probe.log` | same frame decoder and status parser as the driver |
 | Run app | `npm run app` | Electron; data in `%APPDATA%/Paxx` |
 | Unit tests | `npm test` | node --test + coverage gate + code-index check |
 | Fast tests | `npm run test:fast` | no coverage, no index check |

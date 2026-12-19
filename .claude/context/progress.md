@@ -70,6 +70,12 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: user can only carry software to the other PC and send a log back (the SPE is not on this PC).
+  Built the portable probe kit: `tools/probe/spe-probe.ps1` + `spe-probe.cmd` (PowerShell, no install, DTR/RTS
+  low, STATUS key only, RX hex lines; `-List` shows the COM ports), `tools/probe/README.md`, and
+  `tools/spe-replay.js` (RX hex log -> AmpFrameDecoder -> parseStatus/toGenericState; 4 tests). Next: the user
+  runs the probe on the station PC and sends spe-probe.log; feed it through spe-replay and fix parser details
+  if the real 2K-FA differs (field widths, band codes, warnings).
 - 2026-12-19: user: the SPE Expert also hangs on the PC via USB (no COM port was visible when checked:
   `SerialPort.list()` = [] and no PnP ports). Built the serial path anyway: serialport 13, SerialPortTransport
   (8N1 115200, DTR/RTS low on open, setLine for remote-on), App kind 'serial' + serialPath/serialPortClass,

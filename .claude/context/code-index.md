@@ -109,6 +109,9 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   def: `read_lines`, `scan_js`, `scan_constants`, `main`
 - spe-probe.js (31)
   decl: `main`
+- spe-replay.js (63)
+  decl: `readLog`, `replay`
+  exports: `{ readLog, replay };`
 
 ### test/
 
@@ -142,6 +145,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - spe-helpers.js (43)
   decl: `waitFor`, `setup`, `framedStatus`
   exports: `{ FAST, waitFor, setup, framedStatus };`
+- spe-replay.test.js (64)
+  decl: `hex`
 - spe-status.test.js (131)
 
 ### Constants
