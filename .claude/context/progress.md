@@ -197,3 +197,13 @@
   simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
   panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher
   specificity than `.key.is-active` - the active look needs `.is-active:hover` too.
+- 2026-12-19: real 2K-FA on COM7 with a short cable (the 5 m cable was the culprit: descriptor/address
+  failure, "device not functioning", COM7 code 10): connected, operate.set confirmed in 84-115 ms (standby <->
+  operate), powerlevel.set confirmed, PGXL C1|status -> R1|0|state=IDLE bandA=30 ... vdd=30.7 vac=230
+  temp=27. band.step / band.set and antenna.set do nothing: raw test shows the amp ACKs BAND+/BAND- (0x03/
+  0x02) but keeps bandCode 04 (30 m) in operate and standby, fast polled; front-panel keys do the same (user
+  confirmed) -> the 2K-FA follows the transceiver via CAT / frequency counter (manual ch. 4); Paxx reports
+  "unknown - band did not change". Also: installed Paxx in %LOCALAPPDATA%\Programs\paxx (user's own run);
+  SPE Term_2K package (Term_2k_USB, CDM20600, ftd2xx.dll) extracted to %USERPROFILE%\spe-term; D2XX test
+  while the VCP port was broken: FT_CreateDeviceInfoList = 1, FT_Open = DEVICE_NOT_OPENED (the port driver
+  holds the device); pnputil /restart-device on FTDIBUS\...\0000 restored COM7.
