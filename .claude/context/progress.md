@@ -197,6 +197,17 @@
   simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
   panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher
   specificity than `.key.is-active` - the active look needs `.is-active:hover` too.
+- 2026-12-19: user: "everything double except choosing low/mid/high" + new global "Auto operate" button:
+  monitor output power; RF seen while the amplifiers are not operating -> wait until the power is gone ->
+  switch the amplifier(s) on [operate]. Built: per-amplifier commands (combined members registered in the
+  router, BridgeRouter.sendTo, POST /api/v1/commands?amplifier=spe1; Power level tile = one LOW/MID/HIGH row
+  per amplifier in Combined mode, tile value shows LOW / HIGH when they differ); core/automation/
+  AutoOperate.js (threshold 1 W, holdMs 2000 ms, never during RF, operate.set via the router so Combined
+  switches both, status {enabled, armed}); PUT /api/v1/auto-operate, state.autoOperate; UI button
+  #btn-auto-operate (green on, orange armed) + status line under the panel; runtime-only switch (survives
+  reconfigure via autoOperateWanted, off after restart). Tests: auto-operate (arming, SSB pause, already
+  operate, disable), router sendTo, API (?amplifier=, auto-operate), app-config (per-amp power level split
+  LOW/HIGH), UI 9 tests. 139 node + 9 UI green. Version 0.3.0.
 - 2026-12-19: user: "low/mid/high counts for both amplifiers, the rest then probably per amplifier".
   Confirmed and made visible: member chips now show per-amplifier readings (mode, band, power level,
   output watts, temp); commands still go to both members (a combiner needs identical settings), readings

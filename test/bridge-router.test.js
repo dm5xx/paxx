@@ -84,3 +84,21 @@ test('send passes onAccepted through to the amplifier for an early reply', async
   assert.equal(invalid.phase, OUTCOME.FAILED);
   assert.deepEqual(seen, ['accepted']);
 });
+
+test('sendTo addresses one amplifier by id (per-amplifier commands); unknown ids fail honestly', async () => {
+  const router = new BridgeRouter({ log: () => {} });
+  const a = makeAmp('spe1');
+  const b = makeAmp('spe2');
+  router.addAmplifier(a.service);
+  router.addAmplifier(b.service);
+  const res = await router.sendTo('spe2', { type: 'powerlevel.set', level: 'MID' });
+  assert.equal(res.phase, OUTCOME.CONFIRMED);
+  assert.deepEqual(b.driver.executed, [{ type: 'powerlevel.set', level: 'MID' }]);
+  assert.deepEqual(a.driver.executed, []);
+  const unknown = await router.sendTo('nope', { type: 'operate.set', operate: true });
+  assert.equal(unknown.phase, OUTCOME.FAILED);
+  assert.match(unknown.reason, /unknown amplifier: nope/);
+  const invalid = await router.sendTo('spe2', { type: 'band.step', direction: 'left' });
+  assert.equal(invalid.phase, OUTCOME.FAILED);
+  assert.match(invalid.reason, /direction/);
+});

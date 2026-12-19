@@ -141,6 +141,48 @@ test('a slow command answers accepted at once and the outcome follows as an SSE 
   }
 });
 
+test('PUT /api/v1/auto-operate toggles the helper and the state reports it', async () => {
+  const { app, base } = await startApp();
+  try {
+    await waitForState(base, (b) => b.link === 'connected');
+    const put = (body) => fetch(`${base}/api/v1/auto-operate`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    let res = await put({ enabled: true });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { autoOperate: { enabled: true, armed: false } });
+    let state = await waitForState(base, (b) => b.autoOperate.enabled === true);
+    assert.equal(state.autoOperate.armed, false);
+    res = await put({ enabled: false });
+    assert.deepEqual(await res.json(), { autoOperate: { enabled: false, armed: false } });
+    await waitForState(base, (b) => b.autoOperate.enabled === false);
+    assert.equal((await put({ enabled: 'yes' })).status, 400);
+    assert.equal((await put('{bad')).status, 400);
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /api/v1/commands?amplifier= addresses one amplifier; unknown ids fail honestly', async () => {
+  const { app, base } = await startApp();
+  try {
+    await waitForState(base, (b) => b.link === 'connected');
+    const post = (query, command) => fetch(`${base}/api/v1/commands${query}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(command),
+    });
+    const ok = await post('?amplifier=spe', { type: 'powerlevel.set', level: 'HIGH' });
+    const outcome = await ok.json();
+    assert.equal(outcome.phase, OUTCOME.CONFIRMED);
+    const state = await waitForState(base, (b) => b.state.powerLevel === 'HIGH');
+    assert.equal(state.state.powerLevel, 'HIGH');
+    const unknown = await (await post('?amplifier=nope', { type: 'operate.set', operate: true })).json();
+    assert.equal(unknown.phase, OUTCOME.FAILED);
+    assert.match(unknown.reason, /unknown amplifier: nope/);
+  } finally {
+    await app.close();
+  }
+});
+
 test('POST /api/v1/commands rejects bad and oversized bodies', async () => {
   const { app, base } = await startApp();
   try {
@@ -185,7 +227,7 @@ test('without an amplifier the state is empty and commands fail honestly', async
     const res = await fetch(`${base}/api/v1/state`);
     assert.deepEqual(await res.json(), {
       amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null, amplifiers: [],
-      members: null,
+      members: null, autoOperate: { enabled: false, armed: false },
     });
     const cmd = await postCommand(base, { type: 'operate.set', operate: true });
     assert.equal(cmd.status, 200);

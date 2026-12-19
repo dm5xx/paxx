@@ -41,17 +41,21 @@ function memberDetails(runtime, service) {
 function statePayload(runtime) {
   const router = runtime.router;
   const snap = router ? router.snapshot(SOURCE) : null;
+  const autoOperate = runtime.autoOperate ? runtime.autoOperate.status : null;
   if (!snap) {
     return {
       amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null, amplifiers: [],
-      members: null,
+      members: null, autoOperate,
     };
   }
   const service = router.amplifiers.get(snap.amplifierId);
   const amplifiers = [...router.amplifiers.values()].map((s) => ({
     id: s.id, name: runtime.names.get(s.id) || s.id, link: s.snapshot().link,
   }));
-  return { ...snap, capabilities: service ? service.capabilities : null, amplifiers, members: memberDetails(runtime, service) };
+  return {
+    ...snap, capabilities: service ? service.capabilities : null, amplifiers, members: memberDetails(runtime, service),
+    autoOperate,
+  };
 }
 
 /**
@@ -63,8 +67,11 @@ function statePayload(runtime) {
  * `{ phase: 'accepted', id }` and the real outcome follows as an SSE `command` event
  * `{ id, phase, reason }` on /api/v1/events. A fast outcome (simulator, already-in-that-state) is answered
  * directly with its final phase (and the event is still sent).
+ *
+ * `?amplifier=<id>` sends the command to one amplifier instead of the default target (e.g. the power
+ * level of one amplifier of a combiner group: `?amplifier=spe1`).
  */
-function commandHandler(runtime, body, json) {
+function commandHandler(runtime, body, json, query) {
   let command;
   try {
     command = JSON.parse(body);
@@ -73,6 +80,7 @@ function commandHandler(runtime, body, json) {
   }
   const router = runtime.router;
   if (!router) return json(200, { phase: 'failed', reason: 'no amplifier configured' });
+  const target = query && typeof query.get === 'function' ? query.get('amplifier') : null;
   const seq = (runtime.commandSeq = (runtime.commandSeq || 0) + 1);
   const id = `c${seq}`;
   const earlyMs = Number.isFinite(runtime.earlyReplyMs) ? runtime.earlyReplyMs : 150;
@@ -91,7 +99,8 @@ function commandHandler(runtime, body, json) {
     }
     runtime.hub.emit('command', { id, phase: outcome.phase, reason: outcome.reason });
   };
-  return router.send(SOURCE, command).then(finish, (e) => {
+  const pending = target ? router.sendTo(target, command) : router.send(SOURCE, command);
+  return pending.then(finish, (e) => {
     finish({ phase: 'failed', reason: e.message });
   });
 }
@@ -152,6 +161,20 @@ async function saveConfigHandler(runtime, body, json) {
   }
 }
 
+/** Global switch: the auto operate helper on or off (`{ enabled: true | false }`). */
+function autoOperateHandler(runtime, body, json) {
+  let raw;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    return json(400, { error: 'invalid_json' });
+  }
+  if (!raw || typeof raw.enabled !== 'boolean') return json(400, { error: 'enabled must be true or false' });
+  const autoOperate = runtime.setAutoOperate ? runtime.setAutoOperate(raw.enabled) : null;
+  if (!autoOperate) return json(409, { error: 'auto_operate_unavailable' });
+  return json(200, { autoOperate });
+}
+
 /**
  * Routes of the HTTP API.
  * @param {{runtime: object, sseHeartbeatMs?: number}} options
@@ -162,11 +185,20 @@ function buildApiRoutes({ runtime, sseHeartbeatMs = SSE_HEARTBEAT_MS } = {}) {
   return [
     { method: 'GET', path: '/api/v1/health', handler: ({ json }) => json(200, health()) },
     { method: 'GET', path: '/api/v1/state', handler: ({ json }) => json(200, statePayload(runtime)) },
-    { method: 'POST', path: '/api/v1/commands', handler: ({ body, json }) => commandHandler(runtime, body, json) },
+    {
+      method: 'POST',
+      path: '/api/v1/commands',
+      handler: ({ body, json, query }) => commandHandler(runtime, body, json, query),
+    },
     { method: 'GET', path: '/api/v1/events', handler: (ctx) => eventsHandler(runtime, ctx, sseHeartbeatMs) },
     { method: 'GET', path: '/api/v1/config', handler: ({ json }) => configHandler(runtime, json) },
     { method: 'PUT', path: '/api/v1/config', handler: ({ body, json }) => saveConfigHandler(runtime, body, json) },
     { method: 'POST', path: '/api/v1/scan', handler: async ({ json }) => json(200, { found: await runtime.scan() }) },
+    {
+      method: 'PUT',
+      path: '/api/v1/auto-operate',
+      handler: ({ body, json }) => autoOperateHandler(runtime, body, json),
+    },
   ];
 }
 

@@ -7,6 +7,7 @@ const { buildApiRoutes } = require('../server/ApiRoutes');
 const { BridgeRouter } = require('../core/bridge/BridgeRouter');
 const { AmplifierService } = require('../core/amp/AmplifierService');
 const { GroupAmplifierService } = require('../core/amp/GroupAmplifierService');
+const { AutoOperate } = require('../core/automation/AutoOperate');
 const { ConfigStore, SCHEMA_VERSION, normalizeConfig } = require('../core/config/ConfigStore');
 const { SpeExpertDriver } = require('../drivers/spe-expert/SpeExpertDriver');
 const { SpeSimulator } = require('../drivers/spe-expert/SpeSimulator');
@@ -43,6 +44,7 @@ function createApp({
     throw new Error(`invalid pgxl port: ${pgxlPort}`);
   }
   const configMode = amplifier === null;
+  let autoOperateWanted = false; // survives a reconfiguration (settings saved while auto operate is on)
   const runtime = {
     hub: new EventEmitter(),
     router: null,
@@ -127,6 +129,10 @@ function createApp({
       runtime.pgxl = null;
       runtime.pgxlInfo = null;
     }
+    if (runtime.autoOperate) {
+      runtime.autoOperate.stop();
+      runtime.autoOperate = null;
+    }
     runtime.router = null;
     runtime.names = new Map();
   }
@@ -147,10 +153,17 @@ function createApp({
     if (spec.combined && services.length > 1) {
       router.addAmplifier(new GroupAmplifierService({ id: 'combined', members: services, log }));
       runtime.names.set('combined', `Combined (${services.length} amplifiers)`);
+      // the members stay addressable on their own (power level per amplifier: /api/v1/commands?amplifier=)
+      for (const service of services) router.addAmplifier(service);
     } else {
       for (const service of services) router.addAmplifier(service);
     }
     runtime.router = router;
+    if (runtime.autoOperate) runtime.autoOperate.stop();
+    runtime.autoOperate = new AutoOperate({
+      router, log, onChange: () => runtime.hub.emit('state', null),
+    });
+    if (autoOperateWanted) runtime.autoOperate.setEnabled(true);
     if (spec.pgxl && spec.pgxl.enabled) {
       const server = new PgxlServer({
         router, port: spec.pgxl.port, host: spec.pgxl.host, earlyReplyDelayMs: pgxlEarlyReplyMs, log,
@@ -202,9 +215,16 @@ function createApp({
     };
   }
 
-  // hooks for the API routes (settings page)
+  // hooks for the API routes (settings page and the auto operate switch)
   runtime.listPorts = listPorts;
   runtime.scan = scan;
+  runtime.setAutoOperate = (enabled) => {
+    autoOperateWanted = Boolean(enabled);
+    if (!runtime.autoOperate) return null;
+    const status = runtime.autoOperate.setEnabled(enabled);
+    runtime.hub.emit('state', null);
+    return status;
+  };
   runtime.applyConfig = async (raw) => {
     if (!configMode) {
       const err = new Error('configuration is only available in the normal start');

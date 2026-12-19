@@ -22,7 +22,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/app/
 
-- App.js (270)
+- App.js (290)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -40,9 +40,15 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `combineResults`, `aggregateStates`, `GroupAmplifierService`
   exports: `{ GroupAmplifierService, combineResults, aggregateStates };`
 
+### src/core/automation/
+
+- AutoOperate.js (149)
+  decl: `AutoOperate`
+  exports: `{ AutoOperate, DEFAULT_THRESHOLD_WATTS, DEFAULT_HOLD_MS };`
+
 ### src/core/bridge/
 
-- BridgeRouter.js (80)
+- BridgeRouter.js (96)
   decl: `BridgeRouter`
   exports: `{ BridgeRouter };`
 - EarlyReply.js (71)
@@ -103,8 +109,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/server/
 
-- ApiRoutes.js (173)
-  decl: `health`, `memberDetails`, `statePayload`, `commandHandler`, `eventsHandler`, `configHandler`, `saveConfigHandler`, `buildApiRoutes`
+- ApiRoutes.js (205)
+  decl: `health`, `memberDetails`, `statePayload`, `commandHandler`, `eventsHandler`, `configHandler`, `saveConfigHandler`, `autoOperateHandler`, `buildApiRoutes`
   exports: `{ API_VERSION, SOURCE, SSE_HEARTBEAT_MS, buildApiRoutes, health, statePayload };`
 - HttpServer.js (158)
   decl: `HttpServer`, `readBody`, `sendJson`
@@ -120,12 +126,12 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### public/
 
-- app.js (547)
-  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `applySnapshot`, `updateMembers`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`, `showView`, `loadSettings`, `renderAmpRow`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
-- index.html (113)
+- app.js (634)
+  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `applySnapshot`, `updateAutoOperate`, `toggleAutoOperate`, `updateMembers`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `levelButton`, `renderLevelChoices`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`, `showView`, `loadSettings`, `renderAmpRow`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
+- index.html (117)
 - panel.js (209)
   decl: `num`, `hasKey`, `spePanel`
-- style.css (237)
+- style.css (249)
 
 ### tools/
 
@@ -148,11 +154,13 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 - amplifier-service.test.js (159)
   decl: `makeService`
-- api.test.js (199)
+- api.test.js (241)
   decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
-- app-config.test.js (234)
+- app-config.test.js (247)
   decl: `wiredPortClass`
-- bridge-router.test.js (86)
+- auto-operate.test.js (95)
+  decl: `sleep`, `makeRig`, `state`
+- bridge-router.test.js (104)
   decl: `makeAmp`
 - capabilities-state.test.js (67)
 - config.test.js (84)
@@ -212,6 +220,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - CODE_UNKNOWN_COMMAND = '50000015'  (src/endpoints/pgxl/PgxlServer.js)
 - COMMAND_TYPES = Object.freeze(Object.values(TYPES))  (src/core/model/commands.js)
 - DAY_MS = 24 * 60 * 60 * 1000  (electron/main.js)
+- DEFAULT_HOLD_MS = 2000  (src/core/automation/AutoOperate.js)
+- DEFAULT_THRESHOLD_WATTS = 1  (src/core/automation/AutoOperate.js)
 - DIRECTIONS = Object.freeze(['up', 'down'])  (src/core/model/commands.js)
 - DISPLAY_FRAME_BYTES = 371  (src/drivers/spe-expert/frames.js)
 - ECHO_TIMEOUT_MS = 1000  (src/drivers/spe-expert/SpeExpertDriver.js)

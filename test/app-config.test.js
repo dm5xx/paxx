@@ -70,7 +70,7 @@ test('first start scans the serial ports, writes the config and combines two amp
 
     const state = await waitState(info.url, (b) => b.link === 'connected');
     assert.equal(state.amplifierId, 'combined');
-    assert.deepEqual(state.amplifiers.map((a) => a.id), ['combined']);
+    assert.deepEqual(state.amplifiers.map((a) => a.id), ['combined', 'spe1', 'spe2']);
     // the combined target lists both amplifiers individually for the UI
     assert.deepEqual(state.members.map((m) => [m.id, m.name, m.link, m.mode]), [
       ['spe1', 'SPE 2K-FA (COM3)', 'connected', 'standby'],
@@ -89,6 +89,19 @@ test('first start scans the serial ports, writes the config and combines two amp
     assert.match(outcome.id, /^c\d+$/);
     assert.equal(sims.COM3.amp.mode, 'O');
     assert.equal(sims.COM4.amp.mode, 'O');
+
+    // the power level is chosen per amplifier (?amplifier=spe2): only that one changes
+    const levelRes = await fetch(`${info.url}/api/v1/commands?amplifier=spe2`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'powerlevel.set', level: 'HIGH' }),
+    });
+    assert.equal((await levelRes.json()).phase, 'confirmed');
+    assert.equal(sims.COM3.amp.level, 'L');
+    assert.equal(sims.COM4.amp.level, 'H');
+    const split = await waitState(info.url, (b) => b.members && b.members[1].powerLevel === 'HIGH');
+    assert.deepEqual(split.members.map((m) => m.powerLevel), ['LOW', 'HIGH']);
+    assert.equal(split.state.powerLevel, 'LOW');
   } finally {
     await app.close();
   }

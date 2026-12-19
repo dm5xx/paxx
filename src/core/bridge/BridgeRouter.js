@@ -62,6 +62,22 @@ class BridgeRouter extends EventEmitter {
     return service.execute(parsed.command, { onAccepted });
   }
 
+  /**
+   * Validates and sends a raw command to ONE specific amplifier (per-amplifier command, e.g. the power
+   * level of one amplifier of a combiner group). Unknown ids answer FAILED with the reason.
+   * @param {string} amplifierId
+   * @param {object} raw
+   * @param {{onAccepted?: Function}} [options]
+   * @returns {Promise<{phase: string, reason?: string}>}
+   */
+  async sendTo(amplifierId, raw, { onAccepted = null } = {}) {
+    const parsed = parseCommand(raw);
+    if (!parsed.ok) return result(OUTCOME.FAILED, { reason: parsed.error });
+    const service = this.amplifiers.get(amplifierId);
+    if (!service) return result(OUTCOME.FAILED, { reason: `unknown amplifier: ${amplifierId}` });
+    return service.execute(parsed.command, { onAccepted });
+  }
+
   /** Snapshot for a source's target (or the default target), or null when nothing is configured. */
   snapshot(source = null) {
     const id = source ? this.targetFor(source) : this.defaultTarget;

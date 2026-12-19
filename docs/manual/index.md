@@ -45,9 +45,29 @@ supply voltage and current, and the power level. Blue tiles are RF values, amber
 temperature values.
 
 The **Power level** tile has three buttons **LOW / MID / HIGH**: one click sets that level directly
-(`powerlevel.set`), the current level is highlighted amber. With amplifiers in **Combined** mode the
-command goes to all of them, like every other command. A level the amplifier does not offer is greyed out.
-The POWER key of the panel steps through the levels one by one.
+(`powerlevel.set`), the current level is highlighted amber. A level the amplifier does not offer is
+greyed out. The POWER key of the panel steps through the levels one by one.
+
+With amplifiers in **Combined** mode the tile shows **one row per amplifier**: the power level is the one
+setting chosen per amplifier (`POST /api/v1/commands?amplifier=<id>`, e.g. `spe1`); every other command
+(operate, band, antenna, input, TUNE, keys) goes to both. The tile value shows the levels of both, e.g.
+`LOW / HIGH` when they differ.
+
+## Auto operate
+
+The **Auto operate** button under the panel is a global helper. While it is on (green), Paxx watches the
+output power the amplifier reports:
+
+- RF appears while the amplifier is **not in operate** (standby - the exciter passes through) - Paxx
+  remembers that ("armed": the button turns orange and the line next to it says "waiting for the power to
+  end"). It never switches while RF is present.
+- The power stays away for two seconds (longer than an SSB speech pause) - Paxx switches the amplifier to
+  operate (`operate.set`); with **Combined** every amplifier together.
+- An amplifier that already operates is left alone; switching the button off forgets a pending trigger.
+
+The switch lives in the running app (it is not written to `config.json`, so it starts off again after a
+restart). API: `PUT /api/v1/auto-operate` with `{"enabled": true}` or `false`; `/api/v1/state` reports
+`autoOperate: { enabled, armed }`.
 
 ## Conditions
 
@@ -111,10 +131,10 @@ The **Settings** tab (next to Panel in the top bar) shows the configuration:
   one combined view (output power and current added up, temperatures the hottest reading). Under the panel
   one chip per amplifier shows its own readings - name, connected/offline (red), mode, band, power level,
   output power and PA temperature - so an amplifier that dropped out or stands on another band or level is
-  visible at once. Commands (operate, power level, band, antenna, input, TUNE, keys) go to both amplifiers,
-  because a combiner needs identical settings; the readings come from each amplifier's own status. To
-  OpsLog (PowerGenius XL) the group appears as **one** amplifier; that is the same idea as OpsLog's own
-  "commanded together" switch.
+  visible at once. All commands go to both amplifiers (a combiner needs identical settings) - except the
+  power level, which is chosen per amplifier (see Meters); the readings come from each amplifier's own
+  status. To OpsLog (PowerGenius XL) the group appears as **one** amplifier; that is the same idea as
+  OpsLog's own "commanded together" switch.
 - **PowerGenius XL endpoint** - the TCP port for OpsLog and other PGXL clients (default 9008; `enabled`
   switches it off). Listen address `127.0.0.1` = this computer only, `0.0.0.0` = other computers in the LAN
   may connect. The line above the blocks says whether the endpoint is listening.

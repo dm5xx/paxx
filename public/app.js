@@ -17,7 +17,9 @@ const keyEls = new Map(); // key id -> { button, key }
 const cellEls = new Map(); // cell label -> value element
 const ledEls = new Map(); // led id -> { item, led }
 const meterEls = new Map(); // meter id -> value element
-const levelEls = new Map(); // power level -> button of the Power level tile
+let levelContainer = null; // content box of the Power level tile (one set of buttons, or one row per amplifier)
+let levelSig = null; // signature of the rendered level controls (rebuilt when the amplifiers change)
+const levelButtons = []; // { button, member, level }
 const activity = []; // newest first: { id, time, text, phase, reason }
 
 /** Tiles of the generic meters card: the same for every amplifier, values show '-' when unknown. */
@@ -93,6 +95,42 @@ function applySnapshot(payload) {
   updateMembers();
   updateMeters();
   updateConditions();
+  updateAutoOperate();
+}
+
+// --- auto operate (global switch: RF in standby -> wait for the power to end -> operate) ---------
+
+function updateAutoOperate() {
+  const button = byId('btn-auto-operate');
+  const status = byId('auto-operate-status');
+  if (!button) return;
+  const info = (snapshot && snapshot.autoOperate) || { enabled: false, armed: false };
+  button.classList.toggle('is-active', Boolean(info.enabled));
+  button.classList.toggle('is-armed', Boolean(info.enabled && info.armed));
+  button.setAttribute('aria-pressed', info.enabled ? 'true' : 'false');
+  if (status) {
+    status.textContent = !info.enabled
+      ? 'off'
+      : info.armed
+        ? 'RF seen while not operating - waiting for the power to end'
+        : 'on - watches for RF in standby, then switches to operate';
+  }
+}
+
+async function toggleAutoOperate() {
+  const info = (snapshot && snapshot.autoOperate) || { enabled: false };
+  try {
+    const res = await fetch('/api/v1/auto-operate', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled: !info.enabled }),
+    });
+    const body = await res.json();
+    if (snapshot && body && body.autoOperate) snapshot.autoOperate = body.autoOperate;
+  } catch {
+    // the next SSE state carries the truth
+  }
+  updateAutoOperate();
 }
 
 /** One chip per amplifier of a combiner group (state.members): name, link, mode and PA temperature. */
@@ -234,38 +272,83 @@ function buildMeters() {
     const value = el('div', 'tile-value', '-');
     tile.append(value);
     if (meter.id === 'level') {
-      // direct LOW / MID / HIGH buttons next to the POWER key of the panel (absolute, powerlevel.set)
-      const choices = el('div', 'tile-choices');
-      for (const level of POWER_LEVEL_CHOICES) {
-        const button = el('button', 'level-btn', level);
-        button.type = 'button';
-        button.dataset.level = level;
-        button.addEventListener('click', () => send({ type: 'powerlevel.set', level }));
-        choices.append(button);
-        levelEls.set(level, button);
-      }
-      tile.append(choices);
+      // direct LOW / MID / HIGH buttons next to the POWER key of the panel (absolute, powerlevel.set);
+      // with a combiner group one row per amplifier (power level is chosen per amplifier)
+      levelContainer = el('div', 'level-choices');
+      tile.append(levelContainer);
     }
     box.append(tile);
     meterEls.set(meter.id, value);
   }
 }
 
+function levelButton(level, memberId) {
+  const button = el('button', 'level-btn', level);
+  button.type = 'button';
+  button.dataset.level = level;
+  if (memberId) {
+    button.dataset.member = memberId;
+    button.addEventListener('click', () => send({ type: 'powerlevel.set', level }, memberId));
+  } else {
+    button.addEventListener('click', () => send({ type: 'powerlevel.set', level }));
+  }
+  levelButtons.push({ button, member: memberId, level });
+  return button;
+}
+
+/** (Re)builds the level controls: one button row, or one row per amplifier when combined. */
+function renderLevelChoices(members) {
+  const sig = members ? members.map((m) => `${m.id}:${m.name || ''}`).join('|') : '';
+  if (!levelContainer || sig === levelSig) return;
+  levelSig = sig;
+  levelContainer.textContent = '';
+  levelButtons.length = 0;
+  if (members) {
+    for (const member of members) {
+      const row = el('div', 'level-row');
+      row.dataset.member = member.id;
+      row.append(el('span', 'level-name', member.name || member.id));
+      const choices = el('div', 'tile-choices');
+      for (const level of POWER_LEVEL_CHOICES) choices.append(levelButton(level, member.id));
+      row.append(choices);
+      levelContainer.append(row);
+    }
+  } else {
+    const choices = el('div', 'tile-choices');
+    for (const level of POWER_LEVEL_CHOICES) choices.append(levelButton(level, null));
+    levelContainer.append(choices);
+  }
+}
+
 function updateMeters() {
   const state = snapshot && snapshot.state;
+  const members = (snapshot && snapshot.members) || null;
   for (const meter of METERS) {
     const node = meterEls.get(meter.id);
     if (node) node.textContent = state ? meter.value(state) : '-';
   }
+  if (members) {
+    const levelNode = meterEls.get('level');
+    const levels = [...new Set(members.map((m) => m.powerLevel).filter(Boolean))];
+    if (levelNode) levelNode.textContent = levels.length ? levels.join(' / ') : '-';
+  }
+  renderLevelChoices(members);
   const caps = snapshot && snapshot.capabilities;
   const online = Boolean(snapshot && snapshot.link === 'connected');
-  const current = state && state.powerLevel;
-  for (const [level, button] of levelEls) {
-    const supported = Boolean(caps) && Array.isArray(caps.powerLevels) && caps.powerLevels.includes(level);
+  const supportedLevels = caps && Array.isArray(caps.powerLevels) ? caps.powerLevels : [];
+  for (const { button, member, level } of levelButtons) {
+    const supported = supportedLevels.includes(level);
     button.disabled = !online || !supported;
     button.title = supported
-      ? `Set power level ${level}`
+      ? `Set power level ${level}${member ? ` (${member})` : ''}`
       : `Power level ${level} is not supported by this amplifier`;
+    let current;
+    if (member) {
+      const info = (members || []).find((m) => m.id === member);
+      current = info && info.powerLevel;
+    } else {
+      current = state && state.powerLevel;
+    }
     button.classList.toggle('is-active', Boolean(current && current === level));
   }
 }
@@ -308,10 +391,13 @@ function renderActivity() {
 
 // --- commands -------------------------------------------------------------------------------------
 
-async function send(command) {
+async function send(command, amplifierId = null) {
   const entry = addActivityEntry(commandText(command));
+  const url = amplifierId
+    ? `/api/v1/commands?amplifier=${encodeURIComponent(amplifierId)}`
+    : '/api/v1/commands';
   try {
-    const res = await fetch('/api/v1/commands', {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(command),
@@ -532,6 +618,7 @@ async function saveSettings() {
 }
 
 byId('tab-panel').addEventListener('click', () => showView('panel'));
+byId('btn-auto-operate').addEventListener('click', () => toggleAutoOperate());
 byId('tab-settings').addEventListener('click', () => showView('settings'));
 byId('btn-scan').addEventListener('click', () => scanPorts());
 byId('btn-add-amp').addEventListener('click', () => addAmp());

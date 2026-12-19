@@ -56,6 +56,19 @@ test('the Power level tile sets LOW / MID / HIGH directly and marks the current 
   await expect(page.locator('[data-meter="level"] [data-level="HIGH"]')).not.toHaveClass(/is-active/);
 });
 
+test('the Auto operate switch toggles and shows its state', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#live')).toHaveText('live');
+  await expect(page.locator('#btn-auto-operate')).not.toHaveClass(/is-active/);
+  await expect(page.locator('#auto-operate-status')).toHaveText('off');
+  await page.click('#btn-auto-operate');
+  await expect(page.locator('#btn-auto-operate')).toHaveClass(/is-active/);
+  await expect(page.locator('#auto-operate-status')).toContainText('watches for RF');
+  await page.click('#btn-auto-operate');
+  await expect(page.locator('#btn-auto-operate')).not.toHaveClass(/is-active/);
+  await expect(page.locator('#auto-operate-status')).toHaveText('off');
+});
+
 test('TUNE needs a second click and reports the STANDBY rule honestly', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#live')).toHaveText('live');

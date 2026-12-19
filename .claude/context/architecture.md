@@ -84,6 +84,19 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
   backlight.set), capabilities check (incl. manualTune, panelKeys), generic state shape, neutral warning/alarm ids.
   `key.press` and `tuner.step` cover the keys whose effect is only on the amplifier's own display; the SPE
   driver answers them ACCEPTED on echo (`pressEcho`) - never CONFIRMED.
+- `src/core/automation/AutoOperate.js`: global "auto operate" helper (user request 2026-12-19). On every
+  router state: RF >= thresholdWatts (1 W) while the default target is NOT in operate -> `armed`; power
+  below the threshold for `holdMs` (2000 ms, longer than an SSB pause) -> `router.send('auto',
+  { operate.set, true })` (combined group = every amplifier); never switches while RF is present; an
+  operating amplifier is left alone; `setEnabled()`/`status {enabled, armed}`. Created per runtime in App
+  (`runtime.autoOperate`), enabled survives a reconfigure (`autoOperateWanted`), stopped in stopRuntime.
+- Per-amplifier commands: with `combined` the router now also registers the member services (`spe1`,
+  `spe2`, ... next to the default `combined`), so `BridgeRouter.sendTo(amplifierId, raw)` reaches one
+  amplifier. HTTP: `POST /api/v1/commands?amplifier=<id>` (e.g. the power level per amplifier);
+  `PUT /api/v1/auto-operate` `{enabled}` toggles the helper; `/api/v1/state` carries
+  `autoOperate: { enabled, armed }`. UI: the Power level tile shows one LOW/MID/HIGH row per amplifier in
+  Combined mode (buttons `data-member`/`data-level`, sends `?amplifier=`), the Auto operate button under
+  the panel (`#btn-auto-operate`, green = on, orange = armed, line `#auto-operate-status`).
 - `src/core/amp/AmplifierService.js`: state + link + serialised command queue, NOT_SUPPORTED before the driver,
   driver exceptions -> FAILED.
 - `src/core/bridge/BridgeRouter.js`: amplifiers by id, default target, per-source bindings, send(), snapshots.
@@ -241,7 +254,7 @@ however, is the PGXL -> SPE bridge with OpsLog.
 
 ## Next
 
-- Acceptance run on the station PC with the installer: install `Paxx-Setup-0.2.2.exe`, start it (first start
+- Acceptance run on the station PC with the installer: install `Paxx-Setup-0.3.0.exe`, start it (first start
   scans COM3/COM4), check Settings, then OpsLog as PGXL 127.0.0.1:9008 driving the two 2K-FAs.
 - UI: amplifier selector when several non-combined amps exist (`state.amplifiers`), chapter screenshots for
   the Settings tab.
