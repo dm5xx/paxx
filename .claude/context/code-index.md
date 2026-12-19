@@ -115,6 +115,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - http-server.test.js (118)
   decl: `makePublic`, `startServer`, `rawGet`
 - model.test.js (47)
+- parallel-sources.test.js (57)
 - spe-driver-faults.test.js (89)
 - spe-driver-power.test.js (77)
 - spe-driver-transport.test.js (68)

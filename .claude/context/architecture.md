@@ -26,6 +26,12 @@ electron/main.js    Electron shell: starts the server in the main process, windo
 - **Endpoint**: a protocol Paxx offers to other programs (HTTP API, PGXL emulation).
 - **BridgeRouter**: connects command sources (UI, HTTP, each endpoint) to amplifier targets and fans state events
   out to all subscribers. Capabilities are checked before a command is sent; unsupported = an honest refusal.
+- **Parallel operation, no mode switch (user decision 2026-12-19)**: direct operation (UI + HTTP API) and the
+  PGXL bridge always run at the same time. The bridge is just another source/endpoint of the router next to
+  `ui` and `http`; there is no "direct vs bridge" mode. Everything lands on the same amplifier and the same
+  state snapshot (`test/parallel-sources.test.js` proves it with the real router, service, SPE driver and
+  simulator). A later setting may enable/disable a single endpoint (e.g. the PGXL TCP port), but never one
+  path at the cost of the other.
 - **Outcome phases**: `accepted` -> `confirmed` (state read back from the amplifier) | `unknown` | `failed` |
   `not-supported`. Endpoints decide per command which phase triggers their protocol reply (reply policy table).
 - **Early reply (user decisions 2026-12-19)**: the SPE reports its status late (key sequence + read-back), a PGXL

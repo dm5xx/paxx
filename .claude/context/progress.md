@@ -31,6 +31,10 @@
     (`EarlyReplyGate` in core/bridge/EarlyReply.js, `delayMs`; phase 5 config key `earlyReplyDelayMs`).
     A real result that arrives within the delay is answered directly (no fake OK); a late non-success
     after the early OK is reported afterwards.
+15. Direct operation and bridging mode run in parallel, no mode switch (asked 2026-12-19): sources `ui`/`http`
+    and the PGXL bridge are equal endpoints of the router, all on the same amplifier and state
+    (`test/parallel-sources.test.js`). The HTTP API layer (phase 4) binds source name `http` (or `ui` for the
+    browser UI), the PGXL endpoint binds `pgxl`.
 
 ## Own choices (revert on request)
 
