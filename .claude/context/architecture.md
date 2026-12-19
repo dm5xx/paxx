@@ -237,7 +237,7 @@ however, is the PGXL -> SPE bridge with OpsLog.
 
 ## Next
 
-- Acceptance run on the station PC with the installer: install `Paxx-Setup-0.1.0.exe`, start it (first start
+- Acceptance run on the station PC with the installer: install `Paxx-Setup-0.2.0.exe`, start it (first start
   scans COM3/COM4), check Settings, then OpsLog as PGXL 127.0.0.1:9008 driving the two 2K-FAs.
 - UI: amplifier selector when several non-combined amps exist (`state.amplifiers`), chapter screenshots for
   the Settings tab.
