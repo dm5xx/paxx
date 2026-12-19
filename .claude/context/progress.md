@@ -304,3 +304,6 @@ pm test 174/174 green (coverage gates ok, code-index ok), Playwright 16/16 green
   app-config (saved, on again after restart, group PGXL endpoint on the FIRST amplifier port with fixed
   free ports 9008/9009-style, second port closed and back after switching off); manual/architecture updated.
   Version 0.4.1.
+- 2026-12-19: 0.4.1 built after the combiner-persistence change: 
+pm test 176/176 green (one flaky spe-driver timing failure in a parallel run, standalone 3/3 green), Playwright 16/16 green; installer dist/Paxx-Setup-0.4.1.exe (123,154,664 bytes) copied to E:\\paxx (with latest.yml) and %USERPROFILE%\\Downloads. Note: Set-Content -Encoding UTF8 had added a BOM to package.json (electron-builder JSON.parse failed); rewritten without BOM.
+
