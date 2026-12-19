@@ -61,6 +61,22 @@ Every key you press appears here with its outcome:
 "live" (green) means the page is connected to the event stream of Paxx and updates by itself; "offline"
 means the connection to Paxx is gone and the page reconnects on its own.
 
+## The PowerGenius XL bridge (e.g. OpsLog)
+
+Paxx also answers on TCP port 9008 as a PowerGenius XL, so a station program that speaks PGXL (OpsLog,
+AetherSDR, the vendor utility) can drive the amplifier through Paxx. Both run at the same time: the panel
+and the HTTP API on one side, the PGXL port on the other - there is no mode switch.
+
+- The client gets the banner `V3.9.9` and polls `status`; Paxx answers with the live values of the
+  amplifier (state, band, forward power in dBm, SWR as return loss, current, voltage, temperatures).
+- `operate=1` / `operate=0` (the command OpsLog sends for its **Operate** / **Standby** controls) becomes
+  the amplifier's standby/operate switch. The OK goes out at once; if the amplifier does not confirm, a
+  late alert `M|PAXX: operate ... not confirmed (...)` follows and the next status shows the real state.
+- `info`, `setup read`, `ping` and the configuration reads are answered; `setup` writes (fan mode, nickname)
+  are refused, because the SPE driver cannot set them - unknown commands too, each with the PGXL error code.
+- `PAXX_PGXL_PORT=off` switches the port off, `PAXX_PGXL_HOST=0.0.0.0` opens it for other computers in the
+  LAN (default: only this computer, `127.0.0.1`).
+
 ## Screenshots
 
 The picture above is produced by a script, not by hand: `npm run manual` starts a fresh Paxx with the

@@ -131,10 +131,30 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
   (screenshot -> docs/manual/img/panel.png); `playwright.config.js` (ports 3100 ui, 3102 manual).
 - `docs/manual/index.md`: first chapter (panel, meters, conditions, activity, outcomes, TUNE rule).
 
+## What exists (phase 5: PGXL endpoint)
+
+- `src/endpoints/pgxl/PgxlServer.js`: TCP server (default 9008), banner `V3.9.9\r\n` per connection, line
+  parser (`C<seq>|<cmd>`, LF or CR LF), source `pgxl` of the router. Commands: `status` (answered at once
+  from the snapshot), `operate=1|0` -> `operate.set` through EarlyReplyGate (`earlyReplyDelayMs`): early
+  `R<seq>|0|`, late/failed -> `M|PAXX: operate ... not confirmed (...)` alert, `not-supported` -> `50000015`;
+  `info`, `setup read`, `ping`, `ifconf/catradio/flexradio read` answered with documented constants;
+  `setup` writes refused with `50000013` (SPE driver cannot set fan mode/nickname); unknown -> `50000015`.
+- `src/endpoints/pgxl/PgxlStatusFormatter.js`: generic state -> PGXL key=value line: `state`
+  STANDBY/IDLE/TRANSMIT_A, bandA/B, fwd/peakfwd dBm (30 = no RF), swr = return loss dB (-60 = no RF),
+  id/peakid, vdd, vac=230, temp (upper), hltemp (combiner), fanmode=STANDARD, meffa=OFF, unkey = alarm?1:0,
+  antA/ants=0; bsrc*/flex*/cntfreq/cat*freq/bias* left out.
+- `src/app/App.js`: options `pgxlPort` (number enables, 0 = free port, null = off, default null),
+  `pgxlHost` (127.0.0.1), `pgxlEarlyReplyMs`; `start()` returns `{ ..., pgxl: { host, port } | null }`.
+- `src/index.js`: `PAXX_PGXL_PORT` (default 9008, `off` disables), `PAXX_PGXL_HOST`; `web-tests/serve.js`
+  sets `PAXX_PGXL_PORT=off` (two test servers must not fight over 9008).
+- Tests: `pgxl-endpoint.test.js` (formatter + socket basics), `pgxl-endpoint-outcomes.test.js` (early OK,
+  late alert, fast failure, unsupported, no amplifier), `pgxl-replay.test.js` (replays the three captured
+  OpsLog sessions from `test/fixtures/opslog-pgxl-*.log` against the endpoint with the simulated SPE).
+
 ## Next
 
 - Config store (`config.json` with schemaVersion + migrations), transport selection (serial port + TCP), LAN
   bind/token for the HTTP API, Electron wiring check (`npm run app`), settings tab in the UI.
-- Phase 5: PGXL endpoint on 9008 (PxlServer, reply policy with EarlyReplyGate, status formatter, replay
-  fixtures from the OpsLog capture).
+- Acceptance run on the station PC: Paxx (`PAXX_AMPLIFIER=serial PAXX_SERIAL_PORT=COM3 npm start`) with OpsLog
+  configured as PGXL 127.0.0.1:9008 driving the real 2K-FA.
 - Manual chapters for settings, HTTP API and the bridge; screenshots via `npm run manual`.

@@ -5,7 +5,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/
 
-- index.js (30)
+- index.js (36)
   decl: `main`
 
 ### src/adapters/
@@ -16,7 +16,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/app/
 
-- App.js (60)
+- App.js (71)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -72,6 +72,15 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   exports: `{ KEYS, KEY_NAMES };`
 - status.js (145)
   decl: `speBandMetres`, `speBandCode`, `splitStatusFields`, `num`, `parseStatus`, `toGenericState`
+  exports: `{`
+
+### src/endpoints/pgxl/
+
+- PgxlServer.js (182)
+  decl: `PgxlServer`
+  exports: `{`
+- PgxlStatusFormatter.js (83)
+  decl: `round1`, `wattsToDbm`, `swrToReturnLoss`, `stateName`, `statusLine`
   exports: `{`
 
 ### src/server/
@@ -133,6 +142,14 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `makePublic`, `startServer`, `rawGet`
 - model.test.js (47)
 - parallel-sources.test.js (57)
+- pgxl-endpoint-outcomes.test.js (93)
+  decl: `fakeRouterServer`
+- pgxl-endpoint.test.js (122)
+- pgxl-helpers.js (92)
+  decl: `sleep`, `TestClient`, `waitState`, `startEndpoint`
+  exports: `{ TestClient, waitState, startEndpoint, sleep };`
+- pgxl-replay.test.js (55)
+  decl: `commandsOf`
 - serial-transport.test.js (162)
   decl: `FakeSerialPort`
 - spe-driver-faults.test.js (89)
@@ -157,6 +174,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - ATU_BY_CHAR = Object.freeze({ a: 'on', b: 'bypass', t: 'tunable' })  (src/drivers/spe-expert/status.js)
 - BAND_CODES = Object.freeze(Object.fromEntries(Object.entries(SPE_BAND_METRES).map(([code, ...  (src/drivers/spe-expert/status.js)
 - BAND_METRES = Object.freeze([160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4])  (src/core/model/commands.js)
+- CODE_BAD_PARAMETER = '50000013'  (src/endpoints/pgxl/PgxlServer.js)
+- CODE_UNKNOWN_COMMAND = '50000015'  (src/endpoints/pgxl/PgxlServer.js)
 - COMMAND_TYPES = Object.freeze(Object.values(TYPES))  (src/core/model/commands.js)
 - DAY_MS = 24 * 60 * 60 * 1000  (electron/main.js)
 - DIRECTIONS = Object.freeze(['up', 'down'])  (src/core/model/commands.js)
@@ -169,10 +188,13 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - FILE_FLOOR = 60  (tools/coverage-gate.js)
 - GUIDE_CSV = 'C,20K,S,R,x,1,00,1a,0r,L,0000, 0.00, 0.00, 0.0, 0.0,033,000,000,N,N'  (test/spe-status.test.js)
 - KEY_NAMES = Object.freeze(Object.fromEntries(Object.entries(KEYS).map(([name, code]) => [...  (src/drivers/spe-expert/keys.js)
+- MAINS_VOLTS = 230  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - MAX_ANTENNAS = 6  (src/core/model/commands.js)
 - MAX_BODY_BYTES = 64 * 1024  (src/server/HttpServer.js)
 - MAX_INPUTS = 2  (src/core/model/commands.js)
 - MODEL_BY_ID = Object.freeze({ '20K': '2K-FA', '13K': '1.3K-FA' })  (src/drivers/spe-expert/status.js)
+- NO_RF_DBM = 30  (src/endpoints/pgxl/PgxlStatusFormatter.js)
+- NO_RF_RETURN_LOSS = -60  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - OK_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/bridge/EarlyReply.js)
 - PHASES = Object.freeze(Object.values(OUTCOME))  (src/core/model/outcomes.js)
 - POLL_INTERVAL_MS = 500  (src/drivers/spe-expert/SpeExpertDriver.js)
@@ -181,9 +203,11 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - POWER_LEVELS = Object.freeze({ L: 'LOW', M: 'MID', H: 'HIGH' })  (src/drivers/spe-expert/status.js)
 - POWER_ON_TIMEOUT_MS = 15000  (src/drivers/spe-expert/SpeExpertDriver.js)
 - POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/drivers/spe-expert/SpeExpertDriver.js)
+- PROTOCOL_VERSION = '3.9.9'  (src/endpoints/pgxl/PgxlServer.js)
 - PUBLIC_DIR = path.join(__dirname, '..', '..', 'public')  (src/app/App.js)
 - REMOTE_ON = { line: 'dtr', activeLevel: true, pulseMs: 5 }  (test/spe-driver-power.test.js)
 - SOURCE = 'http'  (src/server/ApiRoutes.js)
+- SOURCE = 'pgxl'  (src/endpoints/pgxl/PgxlServer.js)
 - SSE_HEARTBEAT_MS = 15000  (src/server/ApiRoutes.js)
 - STATUS_LENGTH = 67  (src/drivers/spe-expert/status.js)
 - STATUS_PAYLOAD_BYTES = 67  (src/drivers/spe-expert/frames.js)

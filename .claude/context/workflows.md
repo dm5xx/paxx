@@ -5,6 +5,7 @@
 | Install deps | `npm install` | needs network; Electron binary is downloaded on first `npx electron` / `npm run app` |
 | Run server | `npm start` | standalone, prints the URL (port 0 = free port; `PAXX_PORT`, `PAXX_HOST`, `PAXX_DATA_DIR`) |
 | Run with the real SPE | `PAXX_AMPLIFIER=serial PAXX_SERIAL_PORT=COM5 npm start` | also `PAXX_AMPLIFIER=none`; start fails when the port cannot be opened |
+| PGXL endpoint | on by default in `npm start` (TCP 9008, 127.0.0.1) | `PAXX_PGXL_PORT=off` disables, `PAXX_PGXL_HOST=0.0.0.0` for LAN clients; `createApp({ pgxlPort })` in code |
 | Probe the real SPE (read only) | `node tools/spe-probe.js COM5 5` | opens with DTR/RTS low, only sends the STATUS key (0x90), prints the decoded state |
 | Probe on the station PC | `tools\probe\spe-probe.cmd -List`, then `tools\probe\spe-probe.cmd COM3 10 > spe-probe.log` | PowerShell, no install needed; writes RX hex lines; copy the folder |
 | Decode a probe log | `node tools/spe-replay.js spe-probe.log` | same frame decoder and status parser as the driver |

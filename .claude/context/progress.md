@@ -70,6 +70,14 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: PGXL capture 4 (probe switching state IDLE): 30 s, 120 status, ONE operate=1, no repeats, status
+  IDLE right after (fixture opslog-pgxl-operate-ok.log). OpsLog is satisfied with one command + state=IDLE.
+- 2026-12-19: **phase 5 built**: endpoints/pgxl/PgxlServer.js + PgxlStatusFormatter.js, App options pgxlPort/
+  pgxlHost/pgxlEarlyReplyMs, index env PAXX_PGXL_PORT (default 9008, off) / PAXX_PGXL_HOST, serve.js off.
+  Reply rules: status at once; operate=1|0 -> operate.set via EarlyReplyGate (early R|0|, M| alert on late
+  or missing confirmation, 50000015 when not supported); info/setup read/ping/config reads; setup writes ->
+  50000013; unknown -> 50000015. Tests: pgxl-endpoint, pgxl-endpoint-outcomes, pgxl-replay (3 captured
+  sessions replayed against the endpoint). 104 node tests + 5 UI tests green; endpoints coverage 99.2 % lines.
 - 2026-12-19: PGXL capture 3 with the multi-connection probe (60 s, one connection :51221, 240 status, 56
   operate=1, 6 operate=0 -> fixture test/fixtures/opslog-pgxl-operate.log). **OpsLog switches with a bare
   `C<seq>|operate=1` / `operate=0`**; R<seq>|0| empty body accepted. OpsLog takes operate from the status

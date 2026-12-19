@@ -95,6 +95,14 @@ OpsLog sent (sequence numbers stripped):
 - No second connection showed up in this run; the `i/o timeout` of capture 2 did not recur with the
   multi-connection probe.
 
+## Capture 4: operate with the probe reporting IDLE (`test/fixtures/opslog-pgxl-operate-ok.log`)
+
+30 s, one connection, 120 × `status`, **1 × `operate=1`** (at 1.5 s), no `operate=0` in the capture. After
+the reply, the status at 1.6 s already reported `state=IDLE` and stayed `IDLE` until the end; OpsLog polled on
+at ~250 ms and did **not repeat** the command. So the one command plus `state=IDLE` in the following status is
+all OpsLog needs to accept Operate - the repeated `operate=1` bursts in capture 3 were the reaction to the
+status that never left `STANDBY`.
+
 ## Phase 5 reply policy (from the captures)
 
 - Connect: banner `V<version>\r\n` at once on every connection; `status` -> `R<seq>|0|<key=value line>`
@@ -109,7 +117,18 @@ OpsLog sent (sequence numbers stripped):
 
 ## Open
 
-- Which status keys OpsLog reads besides `state` (fault display? which key means "offline"?) - the card
-  could not be watched while the probe reported `STANDBY`; a new capture with the probe switching `IDLE`
-  will show whether the chip turns green.
-- Whether OpsLog reacts to the `S<n>|...` pushes at all (it polls `status` anyway).
+- Which status keys OpsLog reads besides `state` (fault display? which key means "offline"?) - not visible
+  in the captures (the probe sent the full placeholder line).
+- Whether OpsLog reacts to the `S<n>|...` pushes or the `M|` alert at all (it polls `status` anyway; the
+  bridge sends both, AetherSDR understands `M|`).
+
+## Implemented (phase 5)
+
+`src/endpoints/pgxl/PgxlServer.js` + `PgxlStatusFormatter.js`: banner `V3.9.9\r\n` per connection,
+`status` -> `R<seq>|0|<key=value>` from the generic state (state, bandA/B, fwd/peakfwd dBm, swr return loss,
+id/peakid, vdd, vac=230, temp, hltemp, fanmode=STANDARD, meffa=OFF, unkey, antA/ants),
+`operate=1|0` -> `operate.set` with EarlyReplyGate (early `R<seq>|0|`, `M|` alert on a late/absent
+confirmation), `info`/`setup read`/`ping`/config reads answered, `setup` writes refused with `50000013`,
+unknown commands with `50000015`. Wired in `App` (`pgxlPort`, `pgxlHost`, `pgxlEarlyReplyMs`), default port
+9008 in `src/index.js` (`PAXX_PGXL_PORT=off` disables, `PAXX_PGXL_HOST` for LAN). Replay test against the
+captured OpsLog sessions: `test/pgxl-replay.test.js`.
