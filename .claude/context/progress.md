@@ -23,6 +23,10 @@
 9. OpsLog is not installed on this PC (other machine); the user provides a captured log.
 10. OpsLog = acceptance test; HTTP API / node-red also good (not installed; document what the capture shows).
 12. PGXL emulation in the LAN without AUTH; WAN login later.
+13. Early reply to the PGXL client: reply as soon as the SPE command is accepted, because the SPE reports its
+    status late and OpsLog would otherwise time out; if the final outcome is unknown/failed, tell the client
+    afterwards that it takes longer / failed (see architecture.md "Early reply"). Implemented as `onAccepted`
+    in AmplifierService/BridgeRouter; the reply policy table of the PGXL endpoint (phase 5) uses it.
 
 ## Own choices (revert on request)
 

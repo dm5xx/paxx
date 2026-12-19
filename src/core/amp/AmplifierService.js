@@ -49,13 +49,26 @@ class AmplifierService extends EventEmitter {
    * Sends one validated generic command. Answers NOT_SUPPORTED without touching the driver when the
    * amplifier family cannot do it.
    * @param {object} command  output of parseCommand()
+   * @param {{onAccepted?: Function}} [options]  onAccepted runs when the command leaves the queue and the
+   *   driver starts on it, BEFORE the driver confirms. Exposed protocols reply early to their client then
+   *   (user decision 2026-12-19: the PGXL client gets its reply at once so it does not run into a timeout;
+   *   an `unknown`/`failed` outcome that arrives later is reported to the client afterwards).
    * @returns {Promise<{phase: string, reason?: string}>}
    */
-  execute(command) {
+  execute(command, { onAccepted = null } = {}) {
     if (!supports(this.capabilities, command)) {
       return Promise.resolve(result(OUTCOME.NOT_SUPPORTED, { reason: `${this.id} does not support ${command.type}` }));
     }
-    const run = this.chain.then(() => this.send(command));
+    const run = this.chain.then(() => {
+      if (onAccepted) {
+        try {
+          onAccepted(command);
+        } catch (e) {
+          this.log(`amplifier ${this.id}: onAccepted failed: ${e.message}`);
+        }
+      }
+      return this.send(command);
+    });
     this.chain = run.catch(() => {});
     return run;
   }

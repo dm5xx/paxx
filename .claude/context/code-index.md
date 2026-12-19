@@ -16,13 +16,13 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/core/amp/
 
-- AmplifierService.js (92)
+- AmplifierService.js (105)
   decl: `AmplifierService`
   exports: `{ AmplifierService };`
 
 ### src/core/bridge/
 
-- BridgeRouter.js (77)
+- BridgeRouter.js (80)
   decl: `BridgeRouter`
   exports: `{ BridgeRouter };`
 
@@ -92,9 +92,9 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### test/
 
-- amplifier-service.test.js (110)
+- amplifier-service.test.js (147)
   decl: `makeService`
-- bridge-router.test.js (73)
+- bridge-router.test.js (86)
   decl: `makeAmp`
 - capabilities-state.test.js (62)
 - fake-driver.js (49)

@@ -48,15 +48,18 @@ class BridgeRouter extends EventEmitter {
 
   /**
    * Validates and sends a raw command (object, as received from a client) for a source.
+   * @param {string} source
+   * @param {object} raw
+   * @param {{onAccepted?: Function}} [options]  passed on to AmplifierService.execute (early reply)
    * @returns {Promise<{phase: string, reason?: string}>}
    */
-  async send(source, raw) {
+  async send(source, raw, { onAccepted = null } = {}) {
     const parsed = parseCommand(raw);
     if (!parsed.ok) return result(OUTCOME.FAILED, { reason: parsed.error });
     const targetId = this.targetFor(source);
     const service = targetId ? this.amplifiers.get(targetId) : null;
     if (!service) return result(OUTCOME.FAILED, { reason: 'no amplifier configured' });
-    return service.execute(parsed.command);
+    return service.execute(parsed.command, { onAccepted });
   }
 
   /** Snapshot for a source's target (or the default target), or null when nothing is configured. */

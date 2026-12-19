@@ -71,3 +71,16 @@ test('state events pass through and snapshot()/snapshots() expose the targets', 
   assert.equal(new BridgeRouter().snapshot(), null);
   assert.equal(new BridgeRouter().snapshot('http'), null);
 });
+
+test('send passes onAccepted through to the amplifier for an early reply', async () => {
+  const router = new BridgeRouter();
+  const a = makeAmp('spe');
+  router.addAmplifier(a.service);
+  const seen = [];
+  const res = await router.send('pgxl', { type: 'operate.set', operate: true }, { onAccepted: () => seen.push('accepted') });
+  assert.equal(res.phase, OUTCOME.CONFIRMED);
+  assert.deepEqual(seen, ['accepted']);
+  const invalid = await router.send('pgxl', { type: 'band.set' }, { onAccepted: () => seen.push('never') });
+  assert.equal(invalid.phase, OUTCOME.FAILED);
+  assert.deepEqual(seen, ['accepted']);
+});

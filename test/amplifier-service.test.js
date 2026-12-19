@@ -108,3 +108,40 @@ test('link events update the snapshot; unknown link values are ignored and logge
   assert.deepEqual(links, [LINK.CONNECTED]);
   assert.deepEqual(logs, ['amplifier amp1: ignored unknown link value maybe']);
 });
+
+test('onAccepted runs when the command starts, before the driver finishes', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const order = [];
+  const { service } = makeService({
+    driver: {
+      plan: [
+        async () => {
+          await gate;
+          order.push('driver done');
+          return result(OUTCOME.CONFIRMED);
+        },
+      ],
+    },
+  });
+  const pending = service.execute({ type: 'operate.set', operate: true }, { onAccepted: () => order.push('accepted') });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(order, ['accepted']); // the early reply is out while the amplifier still confirms
+  release();
+  assert.equal((await pending).phase, OUTCOME.CONFIRMED);
+  assert.deepEqual(order, ['accepted', 'driver done']);
+});
+
+test('onAccepted stays silent for unsupported commands; a throwing callback is logged', async () => {
+  const logs = [];
+  const { service } = makeService({ log: (m) => logs.push(m), driver: { plan: [result(OUTCOME.CONFIRMED)] } });
+  let calls = 0;
+  const res = await service.execute({ type: 'power.on' }, { onAccepted: () => { calls += 1; } });
+  assert.equal(res.phase, OUTCOME.NOT_SUPPORTED);
+  assert.equal(calls, 0);
+  const ok = await service.execute({ type: 'band.step', direction: 'up' }, {
+    onAccepted: () => { throw new Error('cb kaputt'); },
+  });
+  assert.equal(ok.phase, OUTCOME.CONFIRMED);
+  assert.deepEqual(logs, ['amplifier amp1: onAccepted failed: cb kaputt']);
+});
