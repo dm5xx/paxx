@@ -107,7 +107,7 @@ npm start           # normal start: first run scans the COM ports for SPE amplif
 npm run app         # the Electron app (same code, data in %APPDATA%\Paxx\data)
 ```
 
-`npm start` prints the URL (`Paxx 0.4.1 on http://127.0.0.1:<port>`) — open it in a browser. For special
+`npm start` prints the URL (`Paxx 0.4.4 on http://127.0.0.1:<port>`) — open it in the browser. For special
 runs (tests, a demo without hardware, a fixed serial port) the environment variables below override the
 config; `PAXX_AMPLIFIER` set means *explicit mode*: no config file is read or written and the Settings tab
 is read-only.
@@ -371,7 +371,7 @@ are capped at 64 KiB (`413 payload_too_large`).
 
 | Method & path | What it does |
 |---|---|
-| `GET /api/v1/health` | `{ "status": "ok", "name": "paxx", "version": "0.4.1" }` |
+| `GET /api/v1/health` | `{ "status": "ok", "name": "paxx", "version": "0.4.4" }` |
 | `GET /api/v1/state` | the current state: the default (first) amplifier at the top level, all amplifiers in `amplifiers`, the two switches |
 | `POST /api/v1/commands` | send a command (JSON body); `?amplifier=<id>` addresses one amplifier instead of the default |
 | `GET /api/v1/events` | Server-Sent Events: one `state` event at once, then every change; `command` events carry late outcomes; a comment line every 15 s keeps proxies from closing the stream |
