@@ -18,6 +18,7 @@ param(
 )
 
 $script:logPath = $Log
+if ($script:logPath) { Set-Content -Path $script:logPath -Value '' -Encoding ascii } # a new run starts a new log
 function Add-Log([string]$text) {
   Write-Host $text
   if ($script:logPath) { Add-Content -Path $script:logPath -Value $text -Encoding ascii }
