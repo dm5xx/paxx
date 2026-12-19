@@ -326,3 +326,5 @@ pm run manual (manual project now 9 tests, web-tests/manual.spec.js): panel.png,
   green, gates ok), ui-multi test 6 (ON enabled only where configured, stays usable offline, wakes the
   amplifier, activity "Switch on" confirmed; 24 Playwright green); screenshots regenerated (ON active in
   spe-panel.png, Remote ON fields in settings-tab.png); README/manual/architecture updated; version 0.4.2.
+- 2026-12-19: installer dist/Paxx-Setup-0.4.2.exe (123,615,128 bytes; includes docs/manual/img screenshots via build files) copied to %USERPROFILE%\\Downloads; E:\\paxx was not mounted at that moment (drive E: not found) - copy E:\\paxx\\Paxx-Setup-0.4.2.exe + latest.yml when it is back.
+
