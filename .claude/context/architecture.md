@@ -28,12 +28,15 @@ electron/main.js    Electron shell: starts the server in the main process, windo
   out to all subscribers. Capabilities are checked before a command is sent; unsupported = an honest refusal.
 - **Outcome phases**: `accepted` -> `confirmed` (state read back from the amplifier) | `unknown` | `failed` |
   `not-supported`. Endpoints decide per command which phase triggers their protocol reply (reply policy table).
-- **Early reply (user decision 2026-12-19)**: the SPE reports its status late (key sequence + read-back), a PGXL
+- **Early reply (user decisions 2026-12-19)**: the SPE reports its status late (key sequence + read-back), a PGXL
   client (OpsLog) must not run into its timeout. So the PGXL endpoint replies `R<seq>|0` when the command is
   `accepted` (`AmplifierService.execute(cmd, { onAccepted })` / `BridgeRouter.send(src, raw, { onAccepted })`),
   not when it is confirmed. If the final outcome is `unknown` or `failed`, that is reported to the client
   afterwards (late notice - which PGXL line/message OpsLog shows is to be confirmed from the capture).
   `not-supported` and invalid commands get the error reply at once, never an early OK.
+  The timing of that first OK is adjustable: `core/bridge/EarlyReply.js` (`EarlyReplyGate`, config
+  `delayMs` = the endpoint's `earlyReplyDelayMs` in phase 5). Real outcome within the delay -> only the real
+  reply; no outcome within the delay -> early OK first, late notice afterwards only when it is not a success.
 
 ## Protocol facts (from ~/knowledge/proto/spe-expert.md and powergenius-xl.md)
 

@@ -14,6 +14,11 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR };`
 
+### src/core/
+
+- timers.js (11)
+  exports: `{ DEFAULT_TIMERS };`
+
 ### src/core/amp/
 
 - AmplifierService.js (105)
@@ -25,6 +30,9 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - BridgeRouter.js (80)
   decl: `BridgeRouter`
   exports: `{ BridgeRouter };`
+- EarlyReply.js (71)
+  decl: `EarlyReplyGate`
+  exports: `{ EarlyReplyGate, OK_PHASES };`
 
 ### src/core/model/
 
@@ -45,9 +53,9 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/drivers/spe-expert/
 
-- SpeExpertDriver.js (422)
+- SpeExpertDriver.js (416)
   decl: `capabilitiesFor`, `SpeExpertDriver`
-  exports: `{ SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER, DEFAULT_TIMERS };`
+  exports: `{ SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER };`
 - SpeSimulator.js (180)
   decl: `formatStatusPayload`, `SpeSimulator`
   exports: `{ SpeSimulator, formatStatusPayload, POWER_CYCLE };`
@@ -97,6 +105,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - bridge-router.test.js (86)
   decl: `makeAmp`
 - capabilities-state.test.js (62)
+- early-reply.test.js (83)
+  decl: `sleep`, `makeGate`
 - fake-driver.js (49)
   decl: `FakeDriver`
   exports: `{ FakeDriver, SPE_2K_FA_CAPABILITIES };`
@@ -139,6 +149,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - MAX_ANTENNAS = 6  (src/core/model/commands.js)
 - MAX_INPUTS = 2  (src/core/model/commands.js)
 - MODEL_BY_ID = Object.freeze({ '20K': '2K-FA', '13K': '1.3K-FA' })  (src/drivers/spe-expert/status.js)
+- OK_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/bridge/EarlyReply.js)
 - PHASES = Object.freeze(Object.values(OUTCOME))  (src/core/model/outcomes.js)
 - POLL_INTERVAL_MS = 500  (src/drivers/spe-expert/SpeExpertDriver.js)
 - POWER_CYCLE = Object.freeze(['L', 'M', 'H'])  (src/drivers/spe-expert/SpeSimulator.js)

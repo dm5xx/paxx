@@ -7,6 +7,7 @@ const { TYPES } = require('../../core/model/commands');
 const { encodeKey, AmpFrameDecoder } = require('./frames');
 const { KEYS, KEY_NAMES } = require('./keys');
 const { parseStatus, toGenericState } = require('./status');
+const { DEFAULT_TIMERS } = require('../../core/timers');
 
 const POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH']);
 const POLL_INTERVAL_MS = 500; // about twice per second (third-party observation)
@@ -37,13 +38,6 @@ function capabilitiesFor(model, { remoteOn = null } = {}) {
   if (!base) throw new Error(`unknown SPE Expert model: ${model}`);
   return Object.freeze({ ...base, powerOn: Boolean(remoteOn) });
 }
-
-const DEFAULT_TIMERS = Object.freeze({
-  setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
-  clearTimeout: (handle) => globalThis.clearTimeout(handle),
-  setInterval: (fn, ms) => globalThis.setInterval(fn, ms),
-  clearInterval: (handle) => globalThis.clearInterval(handle),
-});
 
 /**
  * Driver for the SPE Expert 1.3K-FA / 2K-FA behind a byte transport.
@@ -419,4 +413,4 @@ class SpeExpertDriver extends EventEmitter {
   }
 }
 
-module.exports = { SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER, DEFAULT_TIMERS };
+module.exports = { SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER };

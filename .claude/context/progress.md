@@ -27,6 +27,10 @@
     status late and OpsLog would otherwise time out; if the final outcome is unknown/failed, tell the client
     afterwards that it takes longer / failed (see architecture.md "Early reply"). Implemented as `onAccepted`
     in AmplifierService/BridgeRouter; the reply policy table of the PGXL endpoint (phase 5) uses it.
+14. "Send OK first, with an adjustable time": the early OK is sent after a configurable delay
+    (`EarlyReplyGate` in core/bridge/EarlyReply.js, `delayMs`; phase 5 config key `earlyReplyDelayMs`).
+    A real result that arrives within the delay is answered directly (no fake OK); a late non-success
+    after the early OK is reported afterwards.
 
 ## Own choices (revert on request)
 
