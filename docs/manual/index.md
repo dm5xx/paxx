@@ -10,6 +10,10 @@ time.
 
 ![Front panel](img/panel.png)
 
+Three amplifiers transmitting (two SPE Expert 2K-FA and an RF-KIT RF2K-S, 20 m, HIGH, Combiner mode on):
+
+![Three amplifiers transmitting: live meters, TX LEDs, Combiner mode on](img/panel-3-amplifiers-operating.png)
+
 Each amplifier has its own card: the head names the **model** and the **port or network address**
 (`COM3`, `192.168.1.50:8080`); below it the panel of that amplifier, a hint line for clicks that need a
 second click and its own meters. With several amplifiers the boxes are stacked vertically. The top bar
@@ -18,6 +22,10 @@ shows the model for a single amplifier, and "3 amplifiers" (with how many are co
 ### SPE Expert 1.3K-FA / 2K-FA
 
 ![SPE Expert 2K-FA view box: head with model and COM port, front panel, meters](img/spe-panel.png)
+
+The same box while transmitting (850 W, SWR 1.25, 41 °C, TX LED and OPERATE lit):
+
+![SPE Expert 2K-FA box while transmitting](img/spe-panel-operating.png)
 
 The panel is drawn from the amplifier that answered: an SPE Expert 2K-FA (or 1.3K-FA) gets the layout of the
 real front panel, any other amplifier gets the generic panel with the same controls. A key that the
@@ -57,6 +65,10 @@ activity list says "TUNE needs the amplifier in STANDBY".
 ### RF-KIT RF2K-S
 
 ![RF-KIT RF2K-S view box: ANT 1-4, band, frequency, ATU state, controls](img/rfkit-panel.png)
+
+The RF-KIT box while transmitting (600 W, SWR 1.30, 38.5 °C):
+
+![RF-KIT RF2K-S box while transmitting](img/rfkit-panel-operating.png)
 
 The RF-KIT is reached over its REST API (vendor document "RFKIT API 0.9.0", default HTTP port 8080, no
 login; the reading follows AetherSDR's RF-KIT applet). Its panel shows band, frequency, the active
@@ -243,14 +255,19 @@ With Combiner mode on, the endpoints line names the single group endpoint:
 
 All pictures are produced by a script, not by hand: `npm run manual` (Playwright, `web-tests/manual.spec.js`)
 starts a fresh Paxx with the simulated SPE 2K-FA, switches it to operate (`panel.png`), and runs the demo
-server `web-tests/serve-demo.js` with three simulated amplifiers (two SPE, one RF-KIT) for the rest:
+server `web-tests/serve-demo.js` with three simulated amplifiers (two SPE, one RF-KIT) for the rest - clean,
+with an RF-KIT fault and RF in standby (`DEMO=fault,rf`) and in the operating state (`DEMO=operating`, all
+three transmitting, Combiner mode on):
 
 | File | Shows |
 |---|---|
 | `panel.png` | single simulated SPE 2K-FA, in operate |
 | `panel-3-amplifiers.png` | overview: two SPE 2K-FA and one RF-KIT RF2K-S |
+| `panel-3-amplifiers-operating.png` | the same three transmitting with live meters, TX LEDs and Combiner mode on (`DEMO=operating`) |
 | `spe-panel.png` | SPE Expert view box close-up (head, front panel, meters) |
+| `spe-panel-operating.png` | SPE Expert box while transmitting (850 W, SWR, temperatures, TX LED) |
 | `rfkit-panel.png` | RF-KIT view box close-up |
+| `rfkit-panel-operating.png` | RF-KIT box while transmitting (600 W, SWR, temperature) |
 | `rfkit-panel-fault.png` | RF-KIT with a fault (from `DEMO=fault`): RESET highlighted, TUNE greyed out |
 | `settings-tab.png` | Settings tab with three amplifiers and their PGXL ports |
 | `settings-tab-combiner.png` | Settings tab with Combiner mode on (one group endpoint) |

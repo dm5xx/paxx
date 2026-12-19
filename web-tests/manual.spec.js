@@ -11,6 +11,7 @@ test.describe.configure({ mode: 'serial' });
 const SHOTS = path.join(__dirname, '..', 'docs', 'manual', 'img');
 const DEMO = 'http://127.0.0.1:3104/';
 const DEMO_FAULT = 'http://127.0.0.1:3105/';
+const DEMO_LIVE = 'http://127.0.0.1:3106/'; // DEMO=operating: all three transmitting, combiner mode on
 const box = (page, id) => page.locator(`.amp-box[data-amp="${id}"]`);
 const card = (page, titleId) => page.locator(`section[aria-labelledby="${titleId}"]`);
 
@@ -135,5 +136,22 @@ test('Auto operate armed: RF in standby waits for the power to end', async ({ pa
   await expect(page.locator('#auto-operate-status')).toContainText('waiting for the power to end');
   await page.waitForTimeout(150);
   await card(page, 'global-title').screenshot({ path: path.join(SHOTS, 'auto-operate-armed.png') });
+});
+
+test('operating state: three amplifiers transmitting with live meters and combiner mode on', async ({ page }) => {
+  await page.goto(DEMO_LIVE);
+  await expect(page.locator('#live')).toHaveText('live');
+  // the SPE amplifiers are in operate and transmitting (TX LED, live meters), the RF-KIT is in operate
+  await expect(box(page, 'spe1').locator('.lcd-mode-text')).toHaveText('Transmit');
+  await expect(box(page, 'spe1').locator('[data-meter="fwd"] .tile-value')).toHaveText('850 W');
+  await expect(box(page, 'spe1').locator('[data-meter="swr"] .tile-value')).toHaveText('1.25');
+  await expect(box(page, 'spe1').locator('[data-led="tx"]')).toHaveClass(/is-on/);
+  await expect(box(page, 'spe2').locator('[data-meter="fwd"] .tile-value')).toHaveText('820 W');
+  await expect(box(page, 'rfkit1').locator('[data-meter="fwd"] .tile-value')).toHaveText('600 W');
+  await expect(page.locator('#btn-combiner')).toHaveClass(/is-active/);
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: path.join(SHOTS, 'panel-3-amplifiers-operating.png'), fullPage: true });
+  await box(page, 'spe1').screenshot({ path: path.join(SHOTS, 'spe-panel-operating.png') });
+  await box(page, 'rfkit1').screenshot({ path: path.join(SHOTS, 'rfkit-panel-operating.png') });
 });
 

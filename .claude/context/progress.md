@@ -363,3 +363,20 @@ pm run manual (manual project now 9 tests, web-tests/manual.spec.js): panel.png,
   updated (182 node, 24 Playwright); screenshots regenerated (12 files). Version 0.4.4.
 - 2026-12-19: installer dist/Paxx-Setup-0.4.4.exe (123,609,001 bytes) copied to %USERPROFILE%\\Downloads; E:\\paxx was not mounted at build time (stick pulled) - copy E:\\paxx\\Paxx-Setup-0.4.4.exe + latest.yml when it is back.
 
+- 2026-12-19: user asked whether the manual screenshots are meaningful ("aussagekraeftig"). The existing 12
+  all showed standby / zero meters. Added an operating demo scenario and three live screenshots:
+  web-tests/serve-demo.js DEMO=operating puts both SPE simulators (COM3/COM4) in operate, transmitting on 20 m
+  at HIGH power level (tx 'T', watts 850/820, swrAtu 1.12/1.18, swrAntenna 1.25/1.30, volts 48.2/48.0,
+  amps 21.4/21.0, temps 41/38/35 and 42/39/36) and the RF-KIT state in OPERATE transmitting (forward 600,
+  reflected 24, swr 1.3, 38.5 C, 48.2 V, 21.4 A, 20 m, 14.2 MHz); config combiner true, so the page shows
+  Combiner mode on. New manual server 3106 (playwright.config.js, PGXL base 19028); manual.spec test 10
+  asserts Transmit in the SPE LCD, 850 W / 1.25 / 820 W / 600 W, TX LED on, combiner active, and writes
+  panel-3-amplifiers-operating.png (full page), spe-panel-operating.png, rfkit-panel-operating.png
+  (15 screenshots total). README + docs/manual/index.md embed the three live shots (Using the app, SPE box,
+  RF-KIT box) and list them in the screenshot tables. 182 node tests and 25 Playwright tests green (single 9,
+  multi 6, manual 10), gates ok. Version 0.4.5; installer dist/Paxx-Setup-0.4.5.exe (123,971,113 bytes, sha512
+  verified against latest.yml) copied to %USERPROFILE%\\Downloads; E: was not mounted - copy to E:\\paxx later.
+  Gotcha: a background `start-process cmd /c` build dies when the calling tool call hits its 30 s timeout;
+  keep the sleep in one call at <= 22 s.
+
+

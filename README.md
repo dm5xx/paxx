@@ -107,7 +107,7 @@ npm start           # normal start: first run scans the COM ports for SPE amplif
 npm run app         # the Electron app (same code, data in %APPDATA%\Paxx\data)
 ```
 
-`npm start` prints the URL (`Paxx 0.4.4 on http://127.0.0.1:<port>`) — open it in the browser. For special
+`npm start` prints the URL (`Paxx 0.4.5 on http://127.0.0.1:<port>`) — open it in the browser. For special
 runs (tests, a demo without hardware, a fixed serial port) the environment variables below override the
 config; `PAXX_AMPLIFIER` set means *explicit mode*: no config file is read or written and the Settings tab
 is read-only.
@@ -155,6 +155,12 @@ The window has two tabs in the top bar: **Panel** (everything live) and **Settin
 **live** pill: green means the page is connected to Paxx's event stream and updates by itself; "offline"
 means the connection to Paxx is gone and the page reconnects on its own.
 
+Three amplifiers transmitting — two SPE Expert 2K-FA and an RF-KIT RF2K-S on 20 m at HIGH power level,
+Combiner mode on (850 W / 820 W / 600 W, SWR, temperatures and supply values live; the TX LEDs and the
+OPERATE keys light up):
+
+![Three amplifiers transmitting: live meters, TX LEDs, Combiner mode on](docs/manual/img/panel-3-amplifiers-operating.png)
+
 Single simulated amplifier (the explicit demo run, `PAXX_AMPLIFIER=simulator`):
 
 ![Single amplifier: SPE EXPERT 2K-FA](docs/manual/img/panel.png)
@@ -180,6 +186,10 @@ POWER key of the panel steps through the levels one by one.
 ### SPE Expert panel
 
 ![SPE Expert 2K-FA view box: head with model and COM port, front panel, meters](docs/manual/img/spe-panel.png)
+
+The same box while transmitting (850 W, SWR 1.25, 41 °C, HIGH, TX LED and OPERATE lit):
+
+![SPE Expert 2K-FA box while transmitting](docs/manual/img/spe-panel-operating.png)
 
 The layout follows the real front panel: left cluster *Fully automatic*, the LCD in the middle, right
 cluster *Linear amplifier*.
@@ -209,6 +219,10 @@ cluster *Linear amplifier*.
 ### RF-KIT RF2K-S panel
 
 ![RF-KIT RF2K-S view box: ANT 1–4, band, frequency, ATU state, controls](docs/manual/img/rfkit-panel.png)
+
+The RF-KIT box while transmitting (600 W, SWR 1.30, 38.5 °C):
+
+![RF-KIT RF2K-S box while transmitting](docs/manual/img/rfkit-panel-operating.png)
 
 The RF-KIT is driven over its REST API ("RFKIT API 0.9.0", HTTP port 8080, no login). Its panel shows
 BAND, FREQ, ANT, ATU (Active / Bypass), OUT, SWR and TEMP.
@@ -371,7 +385,7 @@ are capped at 64 KiB (`413 payload_too_large`).
 
 | Method & path | What it does |
 |---|---|
-| `GET /api/v1/health` | `{ "status": "ok", "name": "paxx", "version": "0.4.4" }` |
+| `GET /api/v1/health` | `{ "status": "ok", "name": "paxx", "version": "0.4.5" }` |
 | `GET /api/v1/state` | the current state: the default (first) amplifier at the top level, all amplifiers in `amplifiers`, the two switches |
 | `POST /api/v1/commands` | send a command (JSON body); `?amplifier=<id>` addresses one amplifier instead of the default |
 | `GET /api/v1/events` | Server-Sent Events: one `state` event at once, then every change; `command` events carry late outcomes; a comment line every 15 s keeps proxies from closing the stream |
@@ -521,8 +535,8 @@ npm run context     # regenerate .claude/context/code-index.md pick up new files
 npm run dist        # electron-builder NSIS installer → dist/Paxx-Setup-<version>.exe (+ latest.yml)
 ```
 
-There is no CI — every check runs locally before a push. 182 node tests and 24 Playwright tests (single
-amplifier 9, three amplifiers 6, screenshots 9) are green, with coverage gates per layer (core ≥ 90 % lines,
+There is no CI — every check runs locally before a push. 182 node tests and 25 Playwright tests (single
+amplifier 9, three amplifiers 6, screenshots 10) are green, with coverage gates per layer (core ≥ 90 % lines,
 drivers ≥ 90 %, endpoints ≥ 85 %, adapters / server / app ≥ 80 %, every file ≥ 60 %) and a file that no
 test loads fails the gate.
 
@@ -575,15 +589,19 @@ Diagnostic tools (for the station PC, no install needed):
 ### Screenshots
 
 Every picture in this README and in `docs/manual/img/` is produced by `npm run manual` (Playwright,
-`web-tests/manual.spec.js`; the three-amplifier shots come from the demo server `web-tests/serve-demo.js`,
-which can add an RF-KIT fault and 60 W in standby for the fault and "armed" pictures):
+`web-tests/manual.spec.js`; the three-amplifier shots come from the demo server `web-tests/serve-demo.js`:
+clean, with an RF-KIT fault and 60 W in standby (fault and "armed" pictures) and in the operating state
+(all three transmitting, Combiner mode on) for the live pictures):
 
 | File | Shows |
 |---|---|
 | `panel.png` | single simulated SPE 2K-FA, in operate |
 | `panel-3-amplifiers.png` | overview: two SPE 2K-FA and one RF-KIT RF2K-S |
+| `panel-3-amplifiers-operating.png` | the same three transmitting (live meters, TX LEDs, Combiner mode on; `DEMO=operating`) |
 | `spe-panel.png` | SPE Expert view box close-up (head, front panel, meters) |
+| `spe-panel-operating.png` | SPE Expert box while transmitting (850 W, SWR, temperatures, TX LED) |
 | `rfkit-panel.png` | RF-KIT view box close-up |
+| `rfkit-panel-operating.png` | RF-KIT box while transmitting (600 W, SWR, temperature) |
 | `rfkit-panel-fault.png` | RF-KIT with a fault: RESET highlighted, TUNE greyed out |
 | `settings-tab.png` | Settings tab with three amplifiers and their PGXL ports |
 | `settings-tab-combiner.png` | Settings tab with Combiner mode on (one group endpoint) |
