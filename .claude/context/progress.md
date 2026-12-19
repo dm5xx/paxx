@@ -307,3 +307,5 @@ pm test 174/174 green (coverage gates ok, code-index ok), Playwright 16/16 green
 - 2026-12-19: 0.4.1 built after the combiner-persistence change: 
 pm test 176/176 green (one flaky spe-driver timing failure in a parallel run, standalone 3/3 green), Playwright 16/16 green; installer dist/Paxx-Setup-0.4.1.exe (123,154,664 bytes) copied to E:\\paxx (with latest.yml) and %USERPROFILE%\\Downloads. Note: Set-Content -Encoding UTF8 had added a BOM to package.json (electron-builder JSON.parse failed); rewritten without BOM.
 
+- 2026-12-19: README rewritten as a full English manual (what Paxx can do, supported amplifiers, install, first start, app walkthrough per panel, Global settings, settings tab, config.json reference, HTTP API + commands, PGXL bridge, development/code map, troubleshooting, limits, license); both screenshots embedded. Repo checked via GitHub API: dm5xx/paxx is public (MIT, main).
+

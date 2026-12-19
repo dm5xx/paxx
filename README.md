@@ -1,50 +1,571 @@
 # Paxx
 
-Amplifier control and bridge for the amateur-radio station.
+**Amplifier control and bridge for the amateur-radio station** — a Windows desktop app (Electron) that
+puts the front panels, meters and settings of your linear amplifiers on the screen, offers the same
+commands over a local HTTP API, and presents every amplifier (or the combiners group) as a **PowerGenius
+XL** to station programs such as OpsLog or AetherSDR.
 
-- **Front panel for the SPE Expert 2K-FA / 1.3K-FA and the RF-KIT RF2K-S**: an Electron app with one view
-  box per amplifier found (front panel, hint line, its own meters) and two global switches - Auto operate
-  and Combiner mode (operate/standby and power level in step on all amplifiers). The SPE Expert is driven
-  on its serial port, the RF-KIT over its REST API (HTTP port 8080, vendor document "RFKIT API 0.9.0").
-- **HTTP API**: the same commands and the live state, for other station software.
-- **PowerGenius XL emulation**: a third-party program configured for a PowerGenius XL (TCP) talks to Paxx,
-  and Paxx translates the commands to the connected amplifier and the status back. Every amplifier has its
-  own endpoint and port; with Combiner mode on, one endpoint (the first amplifier's port) serves the group.
+![Three amplifiers: two SPE Expert 2K-FA and one RF-KIT RF2K-S](docs/manual/img/panel-3-amplifiers.png)
 
-The bridge is built around small interfaces (amplifier driver on one side, exposed protocol on the other),
-so more amplifiers (e.g. OM Power) and more directions can be added.
+Paxx runs with one amplifier or with three or four, mix and match: SPE Expert 1.3K-FA / 2K-FA on a serial
+port and RF-KIT RF2K-S over the network. Direct operation (UI, HTTP API) and the PowerGenius XL bridge run
+**at the same time** — there is no mode switch.
 
-## Status
+## What Paxx can do
 
-Work in progress - see `.claude/context/progress.md` for the phase the project is in.
+- **One view box per amplifier**: model and port (or host:port) in the head, the amplifier's own front
+  panel below it, a hint line for clicks that need a second click, and the amplifier's meters — stacked
+  vertically, as many as you have.
+- **SPE Expert front panel**: the layout of the real 2K-FA / 1.3K-FA — LCD with band, input, antenna, CAT,
+  output power, SWR and temperature; all keys bound (INPUT, ANT, BAND ±, tuner L/C, TUNE, DISPLAY, CAT,
+  menu arrows, SET, POWER, ON/OFF, OPERATE); ON/OP/TX LEDs.
+- **RF-KIT RF2K-S panel**: band, frequency, antenna, ATU state, output power, SWR, temperature; ANT 1–4,
+  OPERATE, RESET and — on amplifiers with the community-modified REST server — TUNE.
+- **Meters per amplifier**: forward power, SWR (antenna and behind the ATU), PA temperatures (upper,
+  lower, combiner), supply voltage and current, power level with direct **LOW / MID / HIGH** buttons.
+- **Global settings**: two switches that act on every amplifier —
+  **Auto operate** (an RF pulse in standby switches the amplifier to operate once the power is gone) and
+  **Combiner mode** (operate/standby and power level stay in step on all amplifiers; saved in the config).
+- **Conditions and activity per amplifier**: warnings and alarms in plain words on one line per amplifier,
+  every command with its honest outcome (`confirmed`, `accepted`, `unknown outcome`, `failed`,
+  `not supported`).
+- **HTTP API**: `/api/v1/state`, `/api/v1/commands`, live SSE events, settings (`/api/v1/config`), port
+  scan, the two global switches — everything the UI does.
+- **PowerGenius XL emulation**: each amplifier has its own PGXL endpoint and TCP port (9008, 9009, …); with
+  Combiner mode on, **one** endpoint on the first amplifier's port serves the whole group. `status`,
+  `operate=1|0`, `info`, `setup read`, `ping` and the configuration reads are answered; an early OK keeps
+  OpsLog from running into a timeout while the amplifier needs its moment to switch.
+- **Zero-config start**: the first start scans the serial ports for SPE amplifiers, writes `config.json`,
+  and every start after that uses it. An amplifier that is off or a port that is busy does not stop Paxx —
+  it shows as offline and is retried every five seconds (RF-KIT: every two seconds).
+- **Settings in the app**: amplifiers (name, type, connection, PGXL port), scan, add/remove, PGXL
+  endpoints on/off, listen address — **Save & apply** takes effect without a restart.
 
-## Run from the sources
+## Supported amplifiers
+
+| Amplifier | Connection | What Paxx controls |
+|---|---|---|
+| SPE Expert **2K-FA** | serial port (115200 8N1, USB = FTDI) | operate/standby, band, antenna 1–6, input 1–2, power level LOW/MID/HIGH, TUNE, manual tuner L/C, panel keys (DISPLAY, CAT, LEFT, RIGHT, SET), switch off, backlight; meters: output power, SWR antenna/ATU, three temperatures, voltage, current, warnings and alarms |
+| SPE Expert **1.3K-FA** | serial port (115200 8N1) | as the 2K-FA, with 4 antennas and the 4 m band |
+| RF-KIT **RF2K-S** | REST API over the network (HTTP, default port 8080, no login; "RFKIT API 0.9.0") | operate/standby, antenna 1–4, error reset (`error.reset`), TUNE only with the community-modified REST server; meters: output power, SWR, temperature, voltage, current, band, frequency, ATU state; the amplifier's own error text |
+
+A key or tile the connected amplifier cannot do is greyed out, with the reason in its tooltip. The RF-KIT
+follows the transceiver (the API has no band command), has no power levels, no power switch and no input
+selection; its power level tile shows `-`.
+
+## Requirements
+
+- **Packaged app**: Windows 10/11 (x64). The installer is `Paxx-Setup-<version>.exe` (NSIS, per-user, no
+  admin rights needed).
+- **From the sources**: Node.js 22 or newer; the Electron window comes from the dev dependencies.
+- **SPE Expert**: a USB/serial adapter (the 2K-FA's USB port is an FTDI FT232; the standard FTDI VCP
+  driver is enough) and a reliable USB cable — see [Troubleshooting](#troubleshooting).
+- **RF-KIT**: the amplifier in the same LAN, reachable over HTTP (`http://<address>:8080/info` answers a
+  small JSON document).
+- **PGXL clients**: a program that talks to a 4O3A PowerGenius XL over TCP (OpsLog, AetherSDR, the vendor
+  utility).
+
+## Installing
+
+### Windows installer
+
+1. Download `Paxx-Setup-<version>.exe` (GitHub Releases) and run it. It installs for the current user
+   (`%LOCALAPPDATA%\Programs\paxx`), creates a start menu / desktop shortcut and keeps your data across
+   updates.
+2. Start **Paxx**. On the first start it scans the serial ports for SPE Expert amplifiers, writes
+   `%APPDATA%\Paxx\data\config.json` and opens the window. If nothing is found, nothing is saved — the
+   next start scans again, and the Settings tab can scan or add amplifiers by hand.
+3. Installed builds check GitHub Releases for a new version once a day. When an update is downloaded, Paxx
+   asks before restarting ("Restart now" / "Later" — Later installs it when you quit Paxx).
+
+Paxx runs as a single instance: starting it again brings the existing window to the front. The menu has
+*Open in browser* (the UI in your normal browser), *Open data folder* and the usual view actions. Log
+lines go to `%APPDATA%\Paxx\paxx.log`.
+
+The UI server listens on `127.0.0.1` only (a free port per start, internal to the app window). Other
+computers can reach the amplifier only through the PowerGenius XL endpoints (see *Listen address* in the
+Settings tab).
+
+### From the sources
 
 ```
 npm install
-npm start           # normal start: scans the serial ports on the first run, config in ./data/config.json,
-                    # PGXL endpoint on TCP 9008, UI on a free port (prints the URL)
-npm run app         # Electron app (single instance, own window; same config in %APPDATA%\Paxx\data)
+npm start           # normal start: first run scans the COM ports for SPE amplifiers, config in ./data/config.json
+npm run app         # the Electron app (same code, data in %APPDATA%\Paxx\data)
 ```
 
-Without any hardware (demo / tests): `PAXX_AMPLIFIER=simulator PAXX_PGXL_PORT=off npm start`.
-A packaged Windows installer comes from `npm run dist` (electron-builder, `dist/Paxx-Setup-<version>.exe`):
-install it and start Paxx - the first start scans the COM ports for SPE amplifiers, everything else is
-changed in the Settings tab of the app.
+`npm start` prints the URL (`Paxx 0.4.1 on http://127.0.0.1:<port>`) — open it in a browser. For special
+runs (tests, a demo without hardware, a fixed serial port) the environment variables below override the
+config; `PAXX_AMPLIFIER` set means *explicit mode*: no config file is read or written and the Settings tab
+is read-only.
 
-## Tests
+| Variable | Meaning |
+|---|---|
+| `PAXX_PORT`, `PAXX_HOST` | UI/HTTP-API address of the standalone start (default: a free port on `127.0.0.1`) |
+| `PAXX_DATA_DIR` | data folder of the standalone start (default `./data`) |
+| `PAXX_AMPLIFIER` | `simulator` (SPE 2K-FA simulation), `serial` (real SPE on `PAXX_SERIAL_PORT`), `rfkit-simulator` (RF-KIT simulation), `none` (no amplifier) |
+| `PAXX_SERIAL_PORT` | COM port for `PAXX_AMPLIFIER=serial`, e.g. `COM5` |
+| `PAXX_PGXL_PORT` | PGXL endpoint of an explicit run (default: off; a number or `off`) |
+| `PAXX_PGXL_HOST` | listen address of the PGXL endpoint (default `127.0.0.1`; `0.0.0.0` for LAN clients) |
+
+Demo without any hardware: `PAXX_AMPLIFIER=simulator PAXX_PGXL_PORT=off npm start`, or
+`PAXX_AMPLIFIER=rfkit-simulator PAXX_PGXL_PORT=off npm start` for the RF-KIT panel.
+
+### Data folder
+
+| | Path |
+|---|---|
+| Installed app | `%APPDATA%\Paxx\data\config.json`, log `%APPDATA%\Paxx\paxx.log` |
+| `npm start` | `./data/config.json` (or `PAXX_DATA_DIR`) |
+
+## First start
+
+Paxx finds its amplifiers by itself and needs no setup for the common case:
+
+1. On the very first start Paxx looks at the serial ports of the computer. Each port is opened briefly
+   with DTR/RTS low and asked for its status — only an SPE Expert answers (baud rate 115200 8N1, read
+   only). Every amplifier found is written into the list with its own **PowerGenius XL port** (9008, 9009,
+   …).
+2. The configuration is saved in `config.json`; every start after that uses it.
+3. An RF-KIT amplifier is added in the Settings tab (its network address); it is not discovered
+   automatically.
+4. Nothing found (amplifier switched off, cable out, USB port broken)? Paxx saves **no** config, so the
+   next start scans again. An amplifier that is switched off or a port that is busy does not stop Paxx:
+   the window opens, the amplifier shows as offline, and Paxx retries the port every five seconds (the
+   RF-KIT address every two seconds).
+5. **Combiner mode** and **Auto operate** start off; the combiner switch is saved with the config, Auto
+   operate is a one-session helper.
+
+## Using the app
+
+The window has two tabs in the top bar: **Panel** (everything live) and **Settings**. On the right the
+**live** pill: green means the page is connected to Paxx's event stream and updates by itself; "offline"
+means the connection to Paxx is gone and the page reconnects on its own.
+
+![Single amplifier: SPE EXPERT 2K-FA](docs/manual/img/panel.png)
+
+### The view boxes
+
+Each amplifier found has its own card on the Panel page:
+
+- **Head**: the amplifier's model and where it lives — `COM3` for an SPE Expert, `192.168.1.50:8080` for an
+  RF-KIT. With several amplifiers the boxes are stacked in config order; the top bar then shows
+  "3 amplifiers" and how many of them are connected (with one amplifier it shows its model).
+- **Panel**: the layout of that amplifier's own front panel (see below).
+- **Hint line**: tells you when a click only armed a key (TUNE, RESET) and why a key is greyed out.
+- **Meters**: the amplifier's live values — forward power, SWR at the antenna, SWR behind the ATU, PA
+  temperature upper/lower, combiner temperature, supply voltage and current, and the power level. Blue
+  tiles are RF values, amber tiles are supply and temperature values. A value the amplifier does not
+  report shows `-`.
+
+The **Power level** tile of every box has three buttons **LOW / MID / HIGH**: one click sets that level
+directly; the current level is highlighted amber; a level the amplifier does not offer is greyed out. The
+POWER key of the panel steps through the levels one by one.
+
+### SPE Expert panel
+
+The layout follows the real front panel: left cluster *Fully automatic*, the LCD in the middle, right
+cluster *Linear amplifier*.
+
+- **LCD**: brand and model, the mode (Standby / Operate / Transmit) and the cells IN, BAND, ANT, CAT, OUT
+  (output power), SWR and TEMP. A cell shows `-` when the amplifier does not report it.
+- **Left keys**: INPUT and ANT step to the next input / antenna port. BAND − / BAND + move one band. L −/L +
+  and C −/C + adjust the tuner manually. TUNE starts the antenna tuner.
+- **Right keys**: POWER steps the power level. DISPLAY, CAT, ←, → and SET press the amplifier's own keys
+  (their effect is on its display only, so Paxx reports them as *accepted* when the amplifier echoes the
+  key). OFF switches the amplifier off; ON needs a remote-on line on the control port, which is not
+  configurable yet — the key stays greyed out and says so. OPERATE toggles standby / operate; the key is
+  amber while the amplifier is in operate.
+- **LEDs**: ON is lit while the amplifier answers, OP while it is in operate, TX while it transmits.
+- **TUNE needs two clicks**: the first click arms the key (the hint line says so), the second within three
+  seconds sends it. TUNE only works while the amplifier is in standby; in operate the command is refused
+  and the activity says "TUNE needs the amplifier in STANDBY".
+- **BAND − / + follow the transceiver**: the 2K-FA's band follows the radio over CAT (or its frequency
+  counter), so the amplifier accepts the key but keeps its band. Paxx reports "unknown outcome – band did
+  not change" instead of pretending.
+
+### RF-KIT RF2K-S panel
+
+The RF-KIT is driven over its REST API ("RFKIT API 0.9.0", HTTP port 8080, no login). Its panel shows
+BAND, FREQ, ANT, ATU (Active / Bypass), OUT, SWR and TEMP.
+
+- **ANT 1 – ANT 4** select an internal antenna; the amplifier answers 409 when it cannot switch right now
+  and Paxx reports that as failed with the amplifier's words.
+- **OPERATE** toggles standby / operate, verified by reading the mode back.
+- **RESET** clears the amplifier's error state (two clicks). While a fault stands, the amplifier's own
+  error text appears in *Conditions* and the key is highlighted.
+- **TUNE** exists only on an amplifier whose REST server was modified (a community change, not part of the
+  vendor document) to accept a tune start. Tick **modified REST server (TUNE)** in the Settings row of that
+  amplifier if yours is one; a stock amplifier answers 405 and the activity says so. Paxx never probes for
+  the route.
+- The RF-KIT follows the transceiver (no band command), has no power levels, no power switch and no input
+  selection — those keys are greyed out and its power level tile shows `-`.
+- Paxx polls the amplifier every 250 ms (`/power` and `/data`, plus one control endpoint per tick). Three
+  failed requests in a row mark the link offline and **drop the readings** (they show `-`, never an old
+  value); Paxx retries every two seconds until it answers again. A plain HTTP error status is the
+  amplifier answering, so it does not drop the link.
+
+### Global settings
+
+Below the boxes, the **Global settings** card holds the two switches that act on every amplifier.
+
+**Auto operate** — a helper for "forgot to switch to operate": while it is on (green), Paxx watches the
+output power of the first amplifier.
+
+- RF appears while the amplifier is **not in operate** (standby — the exciter passes through): Paxx
+  remembers that (the button turns orange, the line next to it says "waiting for the power to end"). It
+  never switches while RF is present.
+- The power stays away for two seconds (longer than an SSB speech pause): Paxx switches the amplifier to
+  operate — with **Combiner mode** on, every amplifier together.
+- An amplifier that already operates is left alone; switching the helper off forgets a pending trigger.
+- It is a one-session helper: not saved, off again after a restart.
+
+**Combiner mode** — for amplifiers that feed one antenna through a combiner (two or more amplifiers; with a
+single one the button is greyed out). While it is on (green):
+
+- **Operate / standby together**: `operate.set` on one amplifier switches every amplifier.
+- **Power level together**: a level clicked in one box is set on every amplifier that has power levels —
+  the clicked level wins. The POWER key of one panel steps that amplifier and then sets the others to the
+  level it reached.
+- Everything else — band, antenna, input, TUNE, the panel keys — stays on the amplifier whose box you use.
+- Amplifiers that cannot take a command are skipped, not counted as failures: in a mixed rig with an
+  RF-KIT, operate is in step on all, while a power level click sets the SPE amplifiers only.
+- The PGXL side follows the switch: **one** endpoint (on the first amplifier's port) serves the whole
+  group while it is on; with it off every amplifier has its own endpoint on its own port.
+- The switch is **saved in `config.json`** the moment you click it — on again after a restart. *Save &
+  apply* in the Settings tab keeps it as it is.
+
+### Conditions
+
+One line per amplifier: its name with port or host, then its warnings and alarms in plain words (for
+example "Overheating", "SWR at the antenna"; an RF-KIT fault shows the amplifier's own error text). While
+nothing is wrong the line says "no warnings, no alarms". An offline amplifier's name is red. On the right:
+how many amplifiers and when the state was updated last.
+
+### Activity
+
+Every key you press appears here — prefixed with the amplifier it went to, e.g. `SPE 2K-FA (COM3) · Operate`
+— with the outcome:
+
+- **confirmed** — the amplifier reported the result back.
+- **accepted** — either the amplifier echoed the key and its status has no field to prove the result (TUNE,
+  backlight, switch off), or the answer came first as an early OK because the amplifier needs a moment (key
+  sequence + status read-back); the chip flips to the real outcome a moment later. The HTTP API does the
+  same: a command answers `accepted` after 150 ms at the latest and sends the real outcome as an SSE
+  `command` event.
+- **unknown outcome** — the command was sent but no proof came back (lost echo, missing status; for the
+  RF-KIT: the read-back still shows the old value). Check the amplifier; Paxx never repeats a key on its
+  own.
+- **failed** — refused, with the reason (for example the standby rule of TUNE, or a 409 from the RF-KIT).
+- **not supported** — the connected amplifier has no such function.
+
+## Settings tab
+
+The **Settings** tab shows the configuration stored in `config.json` (in explicit runs like the simulator
+demo it is read-only and says so):
+
+- **PGXL endpoints** (line on top): which endpoints are listening, with host, port and target — e.g.
+  `127.0.0.1:9008 (SPE 2K-FA (COM3)), 127.0.0.1:9009 (SPE 2K-FA (COM4))`, or `127.0.0.1:9008 (combiner)`
+  while Combiner mode is on, or `disabled`, or the reason an endpoint could not start.
+- **Amplifiers** — one row per amplifier: **Name**, **Type** and the connection of that type:
+  - *SPE Expert (serial, COM port)*: COM port (dropdown of the ports found on this computer) and model
+    (Expert 2K-FA / 1.3K-FA);
+  - *RF-KIT (REST API, network)*: **Host** (IP address or host name), **HTTP port** (default 8080) and the
+    checkbox **modified REST server (TUNE)**;
+  - and its **PGXL port** (0 = any free port; non-zero ports must be different from each other).
+
+  **Scan serial ports** looks for SPE amplifiers again and adds new ones (no duplicates). **+ Add
+  amplifier** adds a row by hand — switch its type to RF-KIT for a network amplifier. **Remove** deletes one.
+- **PowerGenius XL endpoints** — **enabled** switches the endpoints off, **Listen address** `127.0.0.1`
+  means this computer only and `0.0.0.0` lets other computers in the LAN connect. The ports are in the
+  amplifier rows: one port per amplifier, or the first amplifier's port for the whole group while Combiner
+  mode is on.
+- **Save & apply** writes `config.json` and starts the amplifiers and the endpoints with the new setup right
+  away — no restart. Problems are reported in plain words (for example "path is required", "pgxlPort 9009 is
+  used twice"). The two global switches stay as they are.
+
+## `config.json`
+
+Stored in the data folder. Every file carries a `schemaVersion`; a newer schema than the software refuses
+to load, older ones are migrated on load (v1 → v2: the old `pgxl.port` goes to the first amplifier, the
+next ports after it, `combined` is dropped).
+
+```json
+{
+  "schemaVersion": 2,
+  "amplifiers": [
+    { "id": "spe1", "name": "SPE 2K-FA (COM3)", "kind": "spe-serial", "path": "COM3", "model": "2K-FA", "pgxlPort": 9008 },
+    { "id": "rfkit1", "name": "RF-KIT (192.168.1.50)", "kind": "rfkit-rest",
+      "host": "192.168.1.50", "httpPort": 8080, "modifiedServer": false, "pgxlPort": 9009 }
+  ],
+  "combiner": false,
+  "pgxl": { "enabled": true, "host": "127.0.0.1" }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `amplifiers[].id` | unique id; used by the HTTP API (`?amplifier=<id>`) and the PGXL endpoint targets |
+| `amplifiers[].name` | display name (Conditions, Activity, Settings) |
+| `amplifiers[].kind` | `spe-serial` (fields `path`, `model` ∈ `2K-FA`, `1.3K-FA`) or `rfkit-rest` (fields `host`, `httpPort` 1–65535, `modifiedServer` true/false) |
+| `amplifiers[].pgxlPort` | TCP port of this amplifier's PGXL endpoint; 0 = any free port; non-zero ports must be unique |
+| `combiner` | Combiner mode on/off (the switch in Global settings writes it at once) |
+| `pgxl.enabled` | PGXL endpoints on/off |
+| `pgxl.host` | listen address (`127.0.0.1` this computer only, `0.0.0.0` LAN) |
+
+## HTTP API (`/api/v1`)
+
+The same commands and the live state as JSON, for other station software. The API is unauthenticated and
+listens on `127.0.0.1` (the UI's own port; `PAXX_HOST`/`PAXX_PORT` for the standalone start). Request bodies
+are capped at 64 KiB (`413 payload_too_large`).
+
+| Method & path | What it does |
+|---|---|
+| `GET /api/v1/health` | `{ "status": "ok", "name": "paxx", "version": "0.4.1" }` |
+| `GET /api/v1/state` | the current state: the default (first) amplifier at the top level, all amplifiers in `amplifiers`, the two switches |
+| `POST /api/v1/commands` | send a command (JSON body); `?amplifier=<id>` addresses one amplifier instead of the default |
+| `GET /api/v1/events` | Server-Sent Events: one `state` event at once, then every change; `command` events carry late outcomes; a comment line every 15 s keeps proxies from closing the stream |
+| `GET /api/v1/config` | `{ editable, config, ports: [{path, manufacturer}], pgxl: [{host, port, target}], pgxlError }` |
+| `PUT /api/v1/config` | validate, save and apply a config → `{ config, state }`; `400 invalid_json`, `400 invalid_config` (`issues`), `409 config_disabled` (explicit run), `500 apply_failed` |
+| `POST /api/v1/scan` | scan the serial ports for SPE amplifiers → `{ found: [{path, model}] }` |
+| `PUT /api/v1/auto-operate` | `{ "enabled": true \| false }` → `{ autoOperate: { enabled, armed } }` |
+| `PUT /api/v1/combiner` | `{ "enabled": true \| false }` → `{ combiner: { enabled } }` (needs two amplifiers; saved in the config) |
+
+`GET /api/v1/state` (abridged):
+
+```json
+{
+  "amplifierId": "spe1", "link": "connected", "updatedAt": "2026-12-19T20:00:00.000Z",
+  "capabilities": { "operate": true, "bands": [160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6], "antennas": 6,
+    "inputs": 2, "powerLevels": ["LOW", "MID", "HIGH"], "tune": true, "manualTune": true,
+    "panelKeys": ["display", "cat", "left", "right", "set"], "powerOff": true, "powerOn": false,
+    "backlight": true, "errorReset": false },
+  "state": { "model": "2K-FA", "mode": "standby", "transmitting": false, "bandMetres": 20,
+    "frequencyHz": null, "antenna": 1, "atu": "on", "rxAntenna": 1, "input": 1, "powerLevel": "LOW",
+    "outputWatts": 0, "swrAtu": 1.0, "swrAntenna": 1.0, "supplyVolts": 48.2, "supplyAmps": 21.4,
+    "temperatures": { "upperC": 33, "lowerC": 30, "combinerC": 29 },
+    "warnings": [], "alarms": [], "faultText": null },
+  "amplifiers": [
+    { "id": "spe1", "name": "SPE 2K-FA (COM3)", "detail": "COM3", "link": "connected",
+      "updatedAt": "…", "capabilities": { "…": "as above" }, "state": { "…": "as above" } }
+  ],
+  "autoOperate": { "enabled": false, "armed": false },
+  "combiner": { "enabled": false }
+}
+```
+
+`mode` is `off`, `standby`, `operate` or `unknown`; `link` is `connected` or `disconnected`; `atu` is `on`,
+`bypass` (or null); `warnings`/`alarms` are neutral ids, `faultText` is the amplifier's own error words
+(RF-KIT).
+
+### Commands
+
+`POST /api/v1/commands` with a JSON object; `?amplifier=<id>` addresses one amplifier (without it the
+default target = the first amplifier; in Combiner mode the synced commands reach all).
+
+| Command | Fields | Notes |
+|---|---|---|
+| `operate.set` | `operate: true \| false` | standby / operate, read back |
+| `band.set` | `metres`: 160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4 | SPE; see the band note above |
+| `band.step` | `direction: "up" \| "down"` | SPE |
+| `antenna.set` | `antenna: 1..6` | SPE 1–6, RF-KIT 1–4 |
+| `antenna.next` | — | SPE |
+| `input.set` | `input: 1..2` | SPE |
+| `input.next` | — | SPE |
+| `powerlevel.set` | `level: "LOW" \| "MID" \| "HIGH"` | SPE |
+| `powerlevel.next` | — | SPE (in Combiner mode the resulting level is set on the others) |
+| `tune.start` | — | SPE (standby only); RF-KIT only with `modifiedServer` |
+| `tuner.step` | `part: "l" \| "c"`, `direction: "up" \| "down"` | SPE manual tuner |
+| `key.press` | `key: "display" \| "cat" \| "left" \| "right" \| "set"` | SPE panel keys |
+| `power.off` / `power.on` | — | SPE (`power.on` needs a remote-on line) |
+| `backlight.set` | `on: true \| false` | SPE |
+| `error.reset` | — | RF-KIT (clears the error state) |
+
+The answer is `{ "phase": …, "reason"?: …, "id": "c17" }`. Phases: `accepted`, `confirmed`, `unknown`,
+`failed`, `not-supported`; an unsupported command names the reason (`spe1 does not support power.on`).
+**Early reply**: the SPE needs a key sequence and a status read-back, so if the outcome is not there within
+150 ms the answer is `{ "phase": "accepted", "id": "c17" }` and the real outcome follows as an SSE `command`
+event `{ "id": "c17", "phase": "confirmed", "reason": … }` on `/api/v1/events`. A fast result (simulator,
+already-in-that-state) is answered directly with its final phase.
+
+```bash
+curl http://127.0.0.1:3100/api/v1/state
+curl -X POST http://127.0.0.1:3100/api/v1/commands -H 'content-type: application/json' \
+     -d '{"type":"operate.set","operate":true}'
+curl -X POST 'http://127.0.0.1:3100/api/v1/commands?amplifier=spe2' -H 'content-type: application/json' \
+     -d '{"type":"powerlevel.set","level":"HIGH"}'
+curl -X PUT http://127.0.0.1:3100/api/v1/combiner -H 'content-type: application/json' -d '{"enabled":true}'
+curl -X POST http://127.0.0.1:3100/api/v1/scan
+```
+
+## PowerGenius XL bridge (OpsLog, AetherSDR, …)
+
+Paxx answers as a 4O3A PowerGenius XL on TCP, so a station program configured for a PGXL drives your
+amplifiers through Paxx. In OpsLog add a **PowerGenius XL** amplifier with the host of this computer and the
+port shown in the Settings tab (`127.0.0.1` / `9008` for the first amplifier).
+
+- **One endpoint per amplifier** (Settings → PGXL port in each amplifier row, 9008 for the first, 9009 for
+  the second, …). Each answers with that amplifier's live values and `operate=1|0` switches that amplifier.
+- **With Combiner mode on there is one endpoint for the whole group**, on the **first amplifier's port**
+  (with 9008 in the first row and 9009 in the second: 9008; 9009 is closed until Combiner mode is off
+  again). Its status adds output power and current up, shows the hottest temperature, and `operate=1|0`
+  switches every amplifier — OpsLog sees the combiner as **one** amplifier.
+- **Listen address** in the Settings tab: `127.0.0.1` this computer only, `0.0.0.0` for clients on the LAN
+  (firewall!). In explicit runs `PAXX_PGXL_PORT` / `PAXX_PGXL_HOST` do the same.
+
+Protocol (per connection):
 
 ```
-npm test            # node --test with coverage gate and code-index check
+amp → client:  V3.9.9                                  banner
+client → amp:  C17|status                              command with a sequence number (LF, CR tolerated)
+amp → client:  R17|0|state=IDLE bandA=20 bandB=20 fwd=57 peakfwd=57 swr=-3.5 id=21.4 …
+amp → client:  M|PAXX: operate on not confirmed (…)    alert after a late failure (no reply to it)
+```
+
+- `status` is answered at once from the last state. `operate=1` / `operate=0` (what OpsLog sends for its
+  Operate / Standby controls) answers `R<seq>|0|` as soon as the command is accepted (the early OK, because
+  the amplifier needs its moment); if it is not confirmed afterwards, an `M|` alert with the reason follows
+  and the next `status` shows the real state.
+- Also answered: `info`, `setup read`, `ping`, `ifconf read`, `catradio read=[AB]`, `flexradio read=[AB]`.
+  Unknown commands are refused with `50000015`; `setup` writes (fan mode, nickname, …) with `50000013` —
+  the amplifier drivers cannot set them, and Paxx refuses instead of pretending.
+- Status fields (generic state → PGXL): `state` = `STANDBY` / `IDLE` (operate, not transmitting) /
+  `TRANSMIT_A`; `bandA`/`bandB` in metres (0 = unknown); `fwd`/`peakfwd` forward power in dBm (30 with no
+  RF); `swr` return loss in dB, negative (−60 with no RF); `id`/`peakid` supply current A; `vdd` supply
+  volts; `vac` 230; `temp` PA temperature °C; `hltemp` combiner sensor °C; `unkey` 1 while an alarm stands;
+  `fanmode=STANDARD`, `meffa=OFF`, `antA=0`, `ants=0`. Details: `docs/protocol/pgxl-client-expectations.md`.
+
+## Development
+
+```
+npm install
+npm test            # all node tests with the coverage gates and the code-index check
 npm run test:fast   # unit tests only
+npm run test:ui     # Playwright: single-amplifier, three-amplifier and screenshot projects
+npm run manual      # rebuild docs/manual/img/panel.png and panel-3-amplifiers.png
+npm run context     # regenerate .claude/context/code-index.md pick up new files / exports
+npm run dist        # electron-builder NSIS installer → dist/Paxx-Setup-<version>.exe (+ latest.yml)
 ```
 
-No CI: all checks run locally before a push.
+There is no CI — every check runs locally before a push. 176 node tests and 16 Playwright tests are green,
+with coverage gates per layer (core ≥ 90 % lines, drivers ≥ 90 %, endpoints ≥ 85 %, adapters / server / app
+≥ 80 %, every file ≥ 60 %) and a file that no test loads fails the gate.
 
-## License
+### Code map
 
-MIT - see `LICENSE`. Protocol facts were taken from the SPE Application Programmer's Guide, the FlexRadio
-PowerGenius XL API documentation and the RF-KIT "RFKIT API and SDK Documentation" (0.9.0); sources are
-recorded in the shared knowledge base (`~/knowledge/proto/spe-expert.md`,
-`~/knowledge/proto/powergenius-xl.md`). The RF-KIT reading follows AetherSDR's design note
-(`docs/architecture/rfkit-amplifier-design.md`, GPL-3.0, documentation only).
+```
+public/            UI (plain HTML/CSS/JS, no framework): index.html, app.js (one view box per amplifier),
+                   panel.js (panel specs: SPE 2K-FA / 1.3K-FA, RF-KIT RF2K-S, generic), style.css
+src/server/        HttpServer (API + static files), ApiRoutes (/api/v1), Router
+src/app/App.js     composition root - the only place that builds adapters; config, runtime, PGXL endpoints
+src/core/          no I/O: model/ (commands, capabilities, state, outcomes, conditions), config/
+                   (ConfigStore, migrations), amp/ (AmplifierService, GroupAmplifierService, CombinerSync),
+                   bridge/ (BridgeRouter, EarlyReply), automation/ (AutoOperate), timers
+src/drivers/       amplifier protocols behind the driver port: spe-expert/ (frames, status CSV, keys,
+                   driver, scanner, simulator), rfkit/ (REST codec, driver, simulator)
+src/endpoints/     protocols Paxx offers: pgxl/ (TCP server, command map, status formatter)
+src/adapters/      I/O: SerialPortTransport, SerialHelperTransport (+ resources/SerialHelper.exe),
+                   HttpRestClient, JsonFileStore
+electron/main.js   Electron shell: server in the main process, window, menu, auto-updater, log file
+tools/             probe and diagnostic scripts, serial helper sources, coverage gate, context generator
+test/              node:test suites + fixtures; web-tests/ Playwright specs and test servers
+```
+
+**Driver port** (what an amplifier family has to offer): `{ capabilities, on('state' | 'link', …),
+execute(command) → Promise<{phase, reason?}> }` — commands arrive already validated, a driver reports
+generic states (model, mode, band, antenna, output, SWR, temperatures, warnings/alarms, …) and answers
+every write with an honest phase (`confirmed` only after reading the result back). The router connects
+command sources (`http`, `pgxl`, `pgxl-<id>`, `auto`) to amplifier targets. A new family means: a new
+`src/drivers/<family>/` (protocol codec + driver + simulator + tests), a `kind` in `ConfigStore` and
+`App.createDriver`, a panel spec in `public/panel.js`. A new exposed protocol means a new
+`src/endpoints/<name>/`.
+
+**Serial on Windows**: the `serialport` addon delivers FTDI replies late and split on Windows, which made
+SPE commands look "unknown". The app therefore opens the port through a small .NET helper
+(`resources/SerialHelper.exe`, sources in `tools/serial-helper/`, built with `tools\serial-helper\build.cmd`
+— csc.exe from .NET Framework 4.x) that speaks a line protocol (`TX`/`DTR`/`RTS`/`Q` ↔ `OPENED`/`RX`/`ERR`/
+`CLOSED`); `src/adapters/SerialHelperTransport.js` wraps it. Rebuild the helper after editing its source.
+
+Diagnostic tools (for the station PC, no install needed):
+
+| Tool | Use |
+|---|---|
+| `tools/probe/spe-probe.cmd -List`, `spe-probe.cmd COM3 10 > log` | PowerShell probe of an SPE port (read only: status key) |
+| `node tools/spe-probe.js COM7 5` | the same through the serial helper, decoded state |
+| `node tools/spe-diag.js COM7 [operate]` | raw byte/hex timestamps of an SPE session |
+| `node tools/spe-replay.js spe-probe.log` | decode a probe log with the driver's own parser |
+| `tools/probe/pgxl-probe.cmd 120 9008 log` | listen on a PGXL port, pretend to be a PGXL, log what a client (OpsLog) sends |
+| `tools/probe/README.md` | how the probes were used |
+
+More background: `docs/manual/index.md` (the user manual with screenshots), `docs/protocol/
+pgxl-client-expectations.md` (what PGXL clients expect), `.claude/context/architecture.md` (design and
+decisions) and `progress.md` (session log).
+
+## Troubleshooting
+
+**SPE Expert: the amplifier stays offline.** The 2K-FA's USB port is an FTDI FT232 — the standard FTDI VCP
+driver is all it needs (no SPE driver exists; SPE's own tool uses D2XX). Check the port in the Settings
+row (Scan serial ports) and the log (`%APPDATA%\Paxx\paxx.log`). Known cause on the bench: a long (5 m) USB
+cable made the device fail to enumerate ("device not functioning", code 10) — a short cable fixed it. A
+device in an error state can be reset with an elevated `pnputil /remove-device` + `/scan-devices` (or
+`/restart-device`) on the FTDI device. A port that is busy or the amplifier switched off is retried every
+five seconds.
+
+**SPE Expert: BAND − / + do nothing / "unknown outcome".** The 2K-FA follows the transceiver (CAT or its
+frequency counter); the keys are acknowledged but the band stays. Paxx reports that honestly.
+
+**SPE Expert: TUNE is refused.** The amplifier only tunes in standby ("TUNE needs the amplifier in
+STANDBY"), and TUNE needs two clicks in Paxx (the first arms the key). ON is greyed out while no remote-on
+line is configured.
+
+**RF-KIT does not connect.** Open `http://<address>:<port>/info` in a browser on the same network — it must
+answer a short JSON document; otherwise check address, HTTP port (default 8080) and the firewall. Paxx
+shows the RF-KIT as offline and retries every two seconds. The link drops after three failed requests in a
+row and the readings go to `-`.
+
+**RF-KIT: an ANT button fails with "antenna is disabled" (409).** The amplifier refuses the switch right
+now (disabled antenna, or not allowed in its current state); pick another antenna.
+
+**RF-KIT: TUNE is greyed out or fails with "no tune route".** Only an amplifier whose REST server was
+modified to accept the tune start can do it — tick *modified REST server (TUNE)* in the amplifier's
+Settings row if yours is one. The amplifier's updater overwrites the modification.
+
+**RF-KIT: an error text in Conditions.** The text is the amplifier's own message (High SWR, High Antenna
+Reflection, Overheating, …). Fix the cause, then press RESET (two clicks).
+
+**PGXL: OpsLog does not connect.** In OpsLog's amplifier list the PGXL needs the host of the Paxx computer
+and the port from the Settings tab's "PGXL endpoints" line (normally `127.0.0.1` and `9008`). For clients on
+another computer set the listen address to `0.0.0.0` (firewall: allow Paxx / TCP 9008+). If an endpoint
+could not start, the Settings line says why (e.g. the port is in use by another program).
+
+**PGXL: which port serves what?** Each amplifier row has its own PGXL port (9008, 9009, …). With Combiner
+mode on, only the **first** amplifier's port is open and serves the whole group; the other ports come back
+when combiner mode is off.
+
+**The window does not start / an update misbehaves.** Check `%APPDATA%\Paxx\paxx.log`. The data folder
+(menu *Open data folder*) holds `config.json`; an invalid file is reported on start with the reason (the log
+names every issue). Deleting `config.json` gives a fresh first-start scan.
+
+## Limits and open points
+
+- The RF-KIT RF2K-S support follows the vendor REST API ("RFKIT API 0.9.0") and AetherSDR's design note; it
+  is exercised against the simulator in the tests, **not yet on real RF-KIT hardware**. Open details from
+  that design note: the unit strings the amplifier actually sends, the vocabulary of the `/data` status
+  text, `false` vs `OFF` as tuner mode, real poll latency at 250 ms.
+- The SPE remote-on line (`power.on`) is implemented in the driver but not configurable in the settings
+  yet — the ON key is greyed out.
+- The HTTP API is unauthenticated and bound to `127.0.0.1` by default; put it behind a firewall / reverse
+  proxy if you expose it to a network.
+- Installers are built for Windows (x64) only. The code itself is plain Node.js and could run elsewhere.
+- The 2K-FA's band follows the radio; Paxx does not open the amplifier's band setting (the keys are there,
+  the amplifier ignores them on CAT).
+
+## License and credits
+
+MIT — see `LICENSE`. Protocol facts were taken from the SPE Expert Application Programmer's Guide, the
+FlexRadio PowerGenius XL API documentation and the RF-KIT "RFKIT API and SDK Documentation" (0.9.0); the
+RF-KIT reading follows AetherSDR's design note (`docs/architecture/rfkit-amplifier-design.md` in the
+AetherSDR repository, GPL-3.0, documentation only — no code was copied). Measured details of a real 2K-FA
+(status frame length, timing, PGXL replies) are recorded in the knowledge base entries
+(`~/knowledge/proto/spe-expert.md`, `~/knowledge/proto/powergenius-xl.md`).
+
