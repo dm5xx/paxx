@@ -51,8 +51,9 @@ test('start() connects and mirrors the simulated amplifier state', async () => {
 });
 
 test('configured capabilities: remoteOn enables power.on, the 1.3K-FA has 4 m and 4 antennas', () => {
-  const remoteOn = { line: 'dtr', activeLevel: true, pulseMs: 10 };
+  const remoteOn = true;
   assert.equal(capabilitiesFor('2K-FA', { remoteOn }).powerOn, true);
+  assert.equal(capabilitiesFor('2K-FA', { remoteOn: false }).powerOn, false);
   const k13 = capabilitiesFor('1.3K-FA');
   assert.ok(k13.bands.includes(4));
   assert.equal(k13.antennas, 4);

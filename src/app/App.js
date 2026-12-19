@@ -267,12 +267,14 @@ function createApp({
     if (amplifier === 'simulator') {
       amplifiers.push({
         id: 'spe', name: 'Simulator', detail: 'simulator', pgxlPort: port,
-        createDriver: () => new SpeExpertDriver({ transport: new SpeSimulator({ latencyMs: simulatorLatencyMs }), model: '2K-FA', log }),
+        createDriver: () => new SpeExpertDriver({
+          transport: new SpeSimulator({ latencyMs: simulatorLatencyMs, remoteOn: true }), model: '2K-FA', remoteOn: true, log,
+        }),
       });
     } else if (amplifier === 'serial') {
       amplifiers.push({
         id: 'spe', name: `SPE (${serialPath})`, detail: serialPath, pgxlPort: port,
-        createDriver: () => new SpeExpertDriver({ transport: makeTransport(serialPath), model: '2K-FA', log }),
+        createDriver: () => new SpeExpertDriver({ transport: makeTransport(serialPath), model: '2K-FA', remoteOn: true, log }),
       });
     } else if (amplifier === 'rfkit-simulator') {
       amplifiers.push({
@@ -311,7 +313,7 @@ function createApp({
       return new RfkitDriver({ request, host: amp.host, port: amp.httpPort, allowTune: amp.modifiedServer, log });
     }
     return new SpeExpertDriver({
-      transport: makeTransport(amp.path), model: amp.model, remoteOn: amp.remoteOn || null, log,
+      transport: makeTransport(amp.path), model: amp.model, remoteOn: amp.remoteOn !== false, log,
     });
   }
 

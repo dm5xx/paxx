@@ -330,3 +330,20 @@ pm run manual (manual project now 9 tests, web-tests/manual.spec.js): panel.png,
 
 - 2026-12-19: USB stick back: E:\\paxx\\Paxx-Setup-0.4.2.exe + latest.yml copied from dist and verified (sha512 and size match dist and latest.yml; version 0.4.2). Paxx-Setup-0.4.1.exe is still on the stick (left in place).
 
+- 2026-12-19: user tried 0.4.2 with the amplifiers off: ON greyed out, box "unknown", expects ON to work when
+  amplifiers are in Settings and OPERATE to wake an off amplifier and then switch to operate. Found the
+  exact SPE power-on sequence in AetherSDR's spe-expert-amplifier-design.md (§4, carried verbatim from a
+  field-proven reference app, bench-checked there on a real 1.5K-FA): DTR on 100 ms, DTR off + RTS on
+  1000 ms, DTR on + RTS off (RTS carries the 1 s power pulse; DTR-high idle is harmless) - the 0.4.2
+  single-line configurable pulse was a guess and wrong. Implemented: remoteOn is now a boolean per SPE amp,
+  default true (0.4.2 null/object configs become true), false hides ON; SpeExpertDriver.powerOn sends the
+  standard sequence (powerOnLeadMs 100 / powerOnPulseMs 1000, overridable in tests); setOperate wakes a
+  silent amplifier with powerOn() first, then switches to operate (so UI OPERATE, HTTP operate.set and the
+  PGXL bridge's operate=1 wake an off amp); SpeSimulator wakes when RTS falls with DTR high and remoteOn
+  true; panel OPERATE key allowOffline predicate (c) => c.powerOn, allowOffline supports flag or predicate;
+  Settings SPE row: only the Remote ON checkbox (line/level/pulse fields removed); explicit simulator run
+  has remoteOn true. Tests: spe-driver-power (+ operate wake-up, no-remote-on reason; sequence end lines),
+  app-config (wake after OFF, remoteOn false -> not-supported), config (boolean rules), api (powerOn true;
+  unsupported example now band.set 4 m), serial-transport (final DTR high/RTS low), ui.spec ON enabled,
+  ui-multi test 6 extended (OPERATE wakes). 180 node tests, 24 Playwright green; screenshots regenerated.
+  README/manual/architecture updated. Version 0.4.3.

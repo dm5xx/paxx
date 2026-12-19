@@ -108,7 +108,7 @@ test('a failing open rejects; closed ports reject; bad DTR/RTS setting only logs
 });
 
 test('the SPE driver talks through SerialPortTransport to a simulated amplifier', async () => {
-  const sim = new SpeSimulator({ bandIndex: 5, remoteOn: { line: 'dtr', activeLevel: true } });
+  const sim = new SpeSimulator({ bandIndex: 5, remoteOn: true });
   let made = null;
   class WiredPort extends FakeSerialPort {
     constructor(options) {
@@ -117,9 +117,7 @@ test('the SPE driver talks through SerialPortTransport to a simulated amplifier'
     }
   }
   const transport = new SerialPortTransport({ path: 'COM5', SerialPort: WiredPort });
-  const driver = new SpeExpertDriver({
-    transport, ...FAST, remoteOn: { line: 'dtr', activeLevel: true, pulseMs: 5 },
-  });
+  const driver = new SpeExpertDriver({ transport, ...FAST, remoteOn: true });
   await driver.start();
   try {
     await waitFor(() => driver.link === LINK.CONNECTED);
@@ -127,7 +125,8 @@ test('the SPE driver talks through SerialPortTransport to a simulated amplifier'
     assert.equal((await driver.execute({ type: 'operate.set', operate: true })).phase, 'confirmed');
     assert.equal(sim.amp.mode, 'O');
     assert.equal((await driver.execute({ type: 'power.on' })).phase, 'confirmed'); // remote-on through setLine
-    assert.deepEqual(made.settings, { dtr: false, rts: false });
+    // the standard SPE power-on sequence ends with DTR high, RTS low
+    assert.deepEqual(made.settings, { dtr: true, rts: false });
   } finally {
     await driver.stop();
   }

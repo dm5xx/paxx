@@ -210,9 +210,9 @@ the frames came in 2 Read chunks, complete until a device error).
 ## Configuration and multi-amplifier setup (no env vars needed)
 
 - `src/core/config/ConfigStore.js` (schemaVersion **2**, 2026-12-19): `{ amplifiers: [{id, name, kind,
-  ...kind fields, pgxlPort}], pgxl: {enabled, host} }`; kinds `spe-serial` (`path`, `model`, optional
-  `remoteOn: { line: 'dtr'|'rts', activeLevel, pulseMs 10..10000 (default 500) } | null` - the remote-on
-  pulse that wakes an SPE from OFF, passed to SpeExpertDriver by `App.createDriver`) and `rfkit-rest`
+  ...kind fields, pgxlPort}], pgxl: {enabled, host} }`; kinds `spe-serial` (`path`, `model`, `remoteOn`
+  boolean default true - ON key / OPERATE wake-up by the standard SPE power-on pulse on DTR/RTS; false =
+  no ON key; 0.4.2 values null/object become true) and `rfkit-rest`
   (`host`, `httpPort` (8080), `modifiedServer`); `pgxlPort` per amplifier (0 = any free port, non-zero ports
   must be unique); `combiner` (the Combiner mode switch, saved: on again after a restart, user decision
   2026-12-19) and no global `pgxl.port` (one PGXL port per amplifier: 9008, 9009, ...). `STEPS[1]` migrates
@@ -283,7 +283,9 @@ the frames came in 2 Read chunks, complete until a device error).
   amplifier name; settings tab: amp rows with type select (SPE serial / RF-KIT network), kind-specific
   fields (SPE: also Remote ON / line / active level / pulse ms), PGXL port per amplifier, PGXL enabled/host,
   no combined checkbox. Keys are greyed out while the box is offline - except keys with `allowOffline`
-  (the ON key: `power.on` sends the remote-on pulse and wakes the amplifier after OFF).
+  (flag or predicate on the capabilities: the ON key always, OPERATE when `caps.powerOn` - an off amplifier
+  is woken by the remote-on pulse and then switched to operate; `SpeExpertDriver.setOperate` does the wake
+  in the driver, so the HTTP API and the PGXL bridge's `operate=1` wake an off amplifier too).
 
 ## Rule for the future SPE-facing endpoint (user decision 2026-12-19)
 

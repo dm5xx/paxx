@@ -25,7 +25,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/app/
 
-- App.js (412)
+- App.js (414)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -63,7 +63,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/core/config/
 
-- ConfigStore.js (208)
+- ConfigStore.js (195)
   decl: `emptyConfig`, `migrate`, `normalizeRemoteOn`, `normalizeAmplifier`, `normalizeConfig`, `ConfigStore`
   exports: `{`
 
@@ -98,13 +98,13 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/drivers/spe-expert/
 
-- SpeExpertDriver.js (524)
+- SpeExpertDriver.js (548)
   decl: `capabilitiesFor`, `SpeExpertDriver`
   exports: `{ SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER };`
 - SpeScanner.js (82)
   decl: `probeTransport`, `scanSpePorts`
   exports: `{ scanSpePorts, probeTransport };`
-- SpeSimulator.js (186)
+- SpeSimulator.js (191)
   decl: `formatStatusPayload`, `SpeSimulator`
   exports: `{ SpeSimulator, formatStatusPayload, POWER_CYCLE };`
 - frames.js (156)
@@ -144,10 +144,10 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### public/
 
-- app.js (862)
-  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `ampById`, `applySnapshot`, `updateHeader`, `updateAutoOperate`, `toggleAutoOperate`, `updateCombiner`, `toggleCombiner`, `updateConditions`, `createBox`, `buildMeters`, `updateBox`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `updateMeters`, `setHint`, `armKey`, `clearPendingConfirm`, `onKey`, `runKey`, `addActivityEntry`, `renderActivity`, `send`, `showView`, `loadSettings`, `convertAmp`, `renderAmpRow`, `endpointTargetName`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
+- app.js (840)
+  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `ampById`, `applySnapshot`, `updateHeader`, `updateAutoOperate`, `toggleAutoOperate`, `updateCombiner`, `toggleCombiner`, `updateConditions`, `createBox`, `buildMeters`, `updateBox`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `updateMeters`, `setHint`, `armKey`, `clearPendingConfirm`, `allowOffline`, `onKey`, `runKey`, `addActivityEntry`, `renderActivity`, `send`, `showView`, `loadSettings`, `convertAmp`, `renderAmpRow`, `endpointTargetName`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
 - index.html (111)
-- panel.js (299)
+- panel.js (302)
   decl: `num`, `hasKey`, `spePanel`, `rfkitPanel`
 - style.css (267)
 
@@ -174,8 +174,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `makeService`
 - api.test.js (271)
   decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
-- app-config.test.js (515)
-  decl: `wiredPortClass`, `freePort`, `post`, `putCombiner`
+- app-config.test.js (519)
+  decl: `wiredPortClass`, `until`, `freePort`, `post`, `putCombiner`
 - auto-operate.test.js (95)
   decl: `sleep`, `makeRig`, `state`
 - bridge-router.test.js (104)
@@ -183,7 +183,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - capabilities-state.test.js (67)
 - combiner-sync.test.js (189)
   decl: `makeRig`, `types`
-- config.test.js (177)
+- config.test.js (170)
 - early-reply.test.js (83)
   decl: `sleep`, `makeGate`
 - fake-driver.js (51)
@@ -216,16 +216,16 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `fakePortClass`, `transportFor`
 - serial-helper-transport.test.js (147)
   decl: `fakeTransport`, `readLog`
-- serial-transport.test.js (162)
+- serial-transport.test.js (161)
   decl: `FakeSerialPort`
 - spe-driver-faults.test.js (128)
-- spe-driver-power.test.js (77)
+- spe-driver-power.test.js (107)
 - spe-driver-transport.test.js (110)
-- spe-driver.test.js (129)
+- spe-driver.test.js (130)
   decl: `waitFor`, `setup`
 - spe-frames.test.js (106)
   decl: `statusFrame`
-- spe-helpers.js (43)
+- spe-helpers.js (46)
   decl: `waitFor`, `setup`, `framedStatus`
   exports: `{ FAST, waitFor, setup, framedStatus };`
 - spe-replay.test.js (64)
@@ -248,7 +248,6 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - DAY_MS = 24 * 60 * 60 * 1000  (electron/main.js)
 - DEFAULT_HOLD_MS = 2000  (src/core/automation/AutoOperate.js)
 - DEFAULT_HTTP_PORT = 8080  (src/drivers/rfkit/RfkitProtocol.js)
-- DEFAULT_REMOTE_ON_PULSE_MS = 500  (src/core/config/ConfigStore.js)
 - DEFAULT_RFKIT_HTTP_PORT = 8080  (src/core/config/ConfigStore.js)
 - DEFAULT_THRESHOLD_WATTS = 1  (src/core/automation/AutoOperate.js)
 - DEFAULT_TIMEOUT_MS = 4000  (src/adapters/HttpRestClient.js)
@@ -259,7 +258,6 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - FAIL_LIMIT = 3  (src/drivers/spe-expert/SpeExpertDriver.js)
 - FAKE_HELPER = path.join(__dirname, 'fake-serial-helper.js')  (test/serial-helper-transport.test.js)
 - FAST = { pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs...  (test/spe-driver.test.js)
-- FAST = { pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs...  (test/spe-helpers.js)
 - FIELD_COUNT = 19  (src/drivers/spe-expert/status.js)
 - FILE_FLOOR = 60  (tools/coverage-gate.js)
 - FIRST_PGXL_PORT = 9008  (src/core/config/ConfigStore.js)
@@ -292,13 +290,15 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - POWER_LEVELS = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/core/model/commands.js)
 - POWER_LEVELS = Object.freeze({ L: 'LOW', M: 'MID', H: 'HIGH' })  (src/drivers/spe-expert/status.js)
 - POWER_LEVEL_CHOICES = Object.freeze(['LOW', 'MID', 'HIGH'])  (public/app.js)
+- POWER_ON_DTR_LEAD_MS = 100  (src/drivers/spe-expert/SpeExpertDriver.js)
+- POWER_ON_RTS_PULSE_MS = 1000  (src/drivers/spe-expert/SpeExpertDriver.js)
 - POWER_ON_TIMEOUT_MS = 15000  (src/drivers/spe-expert/SpeExpertDriver.js)
 - POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/drivers/spe-expert/SpeExpertDriver.js)
 - PROTOCOL_VERSION = '3.9.9'  (src/endpoints/pgxl/PgxlServer.js)
 - PUBLIC_DIR = path.join(__dirname, '..', '..', 'public')  (src/app/App.js)
 - RECONNECT_MS = 2000  (src/drivers/rfkit/RfkitDriver.js)
 - RECONNECT_MS = 2000  (src/drivers/spe-expert/SpeExpertDriver.js)
-- REMOTE_ON = { line: 'dtr', activeLevel: true, pulseMs: 5 }  (test/spe-driver-power.test.js)
+- REMOTE_ON = true  (test/spe-driver-power.test.js)
 - REQUEST_TIMEOUT_MS = 4000  (src/drivers/rfkit/RfkitDriver.js)
 - RETRY_MS = 5000  (src/app/App.js)
 - ROTATING_PATHS = Object.freeze(['/operate-mode', '/antennas', '/tuner', '/operational-interfac...  (src/drivers/rfkit/RfkitDriver.js)

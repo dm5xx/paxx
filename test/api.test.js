@@ -84,7 +84,7 @@ test('GET /api/v1/state reports the simulated amplifier with capabilities', asyn
     assert.equal(body.state.mode, 'standby');
     assert.equal(body.state.bandMetres, 160);
     assert.ok(body.capabilities.bands.includes(20));
-    assert.equal(body.capabilities.powerOn, false);
+    assert.equal(body.capabilities.powerOn, true); // remote-on line on by default (standard SPE power-on pulse)
     // every amplifier is listed with a full snapshot for its view box
     assert.equal(body.amplifiers.length, 1);
     assert.equal(body.amplifiers[0].id, 'spe');
@@ -138,11 +138,11 @@ test('POST /api/v1/commands drives the amplifier and answers the outcome', async
     body = await waitForState(base, (b) => b.state.bandMetres === 20);
     assert.equal(body.state.bandMetres, 20);
 
-    res = await postCommand(base, { type: 'power.on' });
+    res = await postCommand(base, { type: 'band.set', metres: 4 }); // the 2K-FA has no 4 m band
     assert.equal(res.status, 200);
     const unsupported = await res.json();
     assert.equal(unsupported.phase, OUTCOME.NOT_SUPPORTED);
-    assert.match(unsupported.reason, /does not support power\.on/);
+    assert.match(unsupported.reason, /does not support band\.set/);
 
     res = await postCommand(base, { type: 'no.such.command' });
     assert.equal(res.status, 200);

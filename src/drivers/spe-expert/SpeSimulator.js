@@ -46,15 +46,16 @@ function formatStatusPayload(amp) {
  * `open()`, `close()`, `write(buffer)` and 'data' events. It decodes host frames, echoes keys like the real
  * amplifier (AA AA AA 01 KEY KEY) and answers STATUS (0x90) with a 67-byte CSV frame.
  *
- * Test hooks: `ignoreKeys` (no echo, no effect), `stuckKeys` (echo, no effect), `remoteOn` (a pulse on
- * that line switches a powered-off simulator back on). `POWER_OFF` (0x0A) echoes and then goes silent,
- * like the amplifier after switching off.
+ * Test hooks: `ignoreKeys` (no echo, no effect), `stuckKeys` (echo, no effect), `remoteOn` (the standard
+ * SPE power-on sequence on the control lines switches a powered-off simulator back on: it ends with RTS
+ * falling while DTR is high). `POWER_OFF` (0x0A) echoes and then goes silent, like the amplifier after
+ * switching off.
  */
 class SpeSimulator extends EventEmitter {
   /**
    * @param {{id?: string, maxBandIndex?: number, antennas?: number, inputs?: number, mode?: string,
    *          bandIndex?: number, ignoreKeys?: number[], stuckKeys?: number[], latencyMs?: number,
-   *          remoteOn?: {line: string, activeLevel: boolean} | null}} [options]
+   *          remoteOn?: boolean}} [options]
    *   latencyMs: artificial answer delay (0 = next event loop turn)
    */
   constructor(options = {}) {
@@ -64,7 +65,7 @@ class SpeSimulator extends EventEmitter {
     this.maxBandIndex = options.maxBandIndex ?? (this.id === '13K' ? 11 : 10);
     this.antennas = options.antennas ?? (this.id === '13K' ? 4 : 6);
     this.inputs = options.inputs ?? 2;
-    this.remoteOn = options.remoteOn || null;
+    this.remoteOn = Boolean(options.remoteOn);
     this.amp = {
       id: this.id,
       mode: options.mode || 'S',
@@ -107,12 +108,16 @@ class SpeSimulator extends EventEmitter {
     return Promise.resolve();
   }
 
-  /** Transport side for the remote-on pulse: a pulse to the active level wakes a powered-off amplifier. */
+  /**
+   * Transport side for the control lines: the standard SPE power-on sequence ends with RTS falling while
+   * DTR is high (DTR on 100 ms, DTR off + RTS on 1000 ms, DTR on + RTS off) - that wakes a powered-off
+   * simulator when it has a remote-on line.
+   */
   setLine(line, level) {
+    const previous = this.lines[line];
     this.lines[line] = level;
-    if (this.poweredOff && this.remoteOn && this.remoteOn.line === line && this.remoteOn.activeLevel === level) {
-      this.poweredOff = false;
-    }
+    const sequenceEnd = line === 'rts' && previous === true && level === false && this.lines.dtr === true;
+    if (this.remoteOn && this.poweredOff && sequenceEnd) this.poweredOff = false;
     return Promise.resolve();
   }
 

@@ -38,11 +38,12 @@ adjust the tuner manually. TUNE starts the antenna tuner.
 
 **The right keys (Linear amplifier).** POWER steps through the power levels. DISPLAY, CAT, the menu arrows
 and SET press the amplifier's own keys (their effect is on its display). OFF switches the amplifier off.
-ON wakes it again: the SPE protocol has no power-ON command, the amplifier is switched on by a short pulse
-on a serial control line (DTR or RTS) - tick **Remote ON** in the amplifier's Settings row and choose line,
-active level and pulse length. Without that setting ON stays greyed out. After OFF the amplifier is silent
-(the box shows offline, every other key is greyed out) and ON stays usable. The 2K-FA's line and active
-level are not measured yet: if the pulse does not wake the amplifier, try the other line or level.
+ON wakes it again: the SPE protocol has no power-ON command, the Expert powers on through a pulse on the
+serial control lines, and Paxx sends the standard sequence (DTR on 100 ms, DTR off + RTS on 1000 ms, DTR on
++ RTS off). It is on by default - **Remote ON** in the amplifier's Settings row; untick it to grey the ON
+key out. After OFF the amplifier is silent (the box shows offline, the other keys are greyed out) and ON
+and OPERATE stay usable: OPERATE wakes the amplifier first and then switches it to operate (the same works
+through the HTTP API and the PGXL bridge's `operate=1`).
 OPERATE toggles between
 standby and operate; the key is green while the amplifier is in operate.
 
@@ -214,8 +215,9 @@ The **Settings** tab (next to Panel in the top bar) shows the configuration:
 
 - **Amplifiers** - one row per amplifier with **Name**, **Type** (*SPE Expert (serial, COM port)* or
   *RF-KIT (REST API, network)*), the connection of that type and its **PGXL port**:
-  - SPE Expert: COM port and model (Expert 2K-FA / 1.3K-FA), and **Remote ON** - tick it to give the
-    amplifier a power-on line: **Line** DTR/RTS, **Active** high/low, **Pulse ms** (10-10000, default 500);
+  - SPE Expert: COM port and model (Expert 2K-FA / 1.3K-FA), and **Remote ON** (ticked by default: the ON
+    key and the OPERATE wake-up send the standard SPE power-on pulse on the control lines; untick it to
+    grey the ON key out);
   - RF-KIT: host (IP address or host name), HTTP port (default 8080) and the checkbox *modified REST server
     (TUNE)* (see the RF-KIT panel above).
 

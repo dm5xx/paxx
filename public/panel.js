@@ -152,12 +152,15 @@ function spePanel(model) {
           {
             id: 'operate',
             label: 'OPERATE',
-            hint: 'Toggle standby / operate',
+            hint: 'Toggle standby / operate (switches an off amplifier on first)',
             command: (state) => ({ type: 'operate.set', operate: state.mode !== 'operate' }),
             needs: (c) => c.operate,
             active: (state) => state.mode === 'operate',
             wide: true,
             row: 'bottom',
+            // an off amplifier is woken by the remote-on pulse, then switched to operate (only when the
+            // amplifier has a remote-on line: capability powerOn)
+            allowOffline: (c) => c.powerOn,
           },
         ],
         leds: [

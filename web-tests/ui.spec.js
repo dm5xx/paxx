@@ -18,7 +18,7 @@ test('shows one view box with the SPE EXPERT 2K-FA panel, its meters and the glo
   await expect(page.locator('[data-cell="BAND"] .lcd-cell-value')).toHaveText('160 m');
   await expect(page.locator('[data-cell="TEMP"] .lcd-cell-value')).toHaveText('33\u00b0C');
   await expect(page.locator('[data-key="operate"]')).toBeEnabled();
-  await expect(page.locator('[data-key="on"]')).toBeDisabled(); // no remote-on line configured
+  await expect(page.locator('[data-key="on"]')).toBeEnabled(); // remote-on line on by default (SPE power-on pulse)
   await expect(page.locator('[data-key="display"]')).toBeEnabled(); // key.press bound
   await expect(page.locator('[data-key="l-up"]')).toBeEnabled(); // tuner.step bound
   await expect(page.locator('[data-led="op"]')).not.toHaveClass(/is-on/);

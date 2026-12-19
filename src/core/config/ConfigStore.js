@@ -11,8 +11,7 @@ const SPE_MODELS = Object.freeze(['2K-FA', '1.3K-FA']);
 const FIRST_PGXL_PORT = 9008;
 /** HTTP port of the RF-KIT REST API (vendor document: 8080). */
 const DEFAULT_RFKIT_HTTP_PORT = 8080;
-/** Default length of the remote-on pulse that wakes an SPE Expert (milliseconds). */
-const DEFAULT_REMOTE_ON_PULSE_MS = 500;
+
 
 /** A fresh configuration: no amplifier yet, PGXL endpoints allowed on this computer only. */
 function emptyConfig() {
@@ -66,26 +65,14 @@ function migrate(raw) {
 }
 
 /**
- * Remote-on pulse of an SPE Expert: the protocol has no power-ON command, the amplifier is woken through a
- * pulse on a serial control line (DTR or RTS - line and active level are not measured on a 2K-FA yet, so
- * both are configurable). Returns { line, activeLevel, pulseMs } or null (no remote-on line).
+ * Remote-on line of an SPE Expert: the protocol has no power-ON command, the amplifier is woken by the
+ * standard SPE pulse sequence on the serial control lines (DTR on 100 ms, DTR off + RTS on 1000 ms,
+ * DTR on + RTS off - field-proven, see AetherSDR's spe-expert-amplifier-design.md §4). On by default;
+ * `false` switches the ON key off. (0.4.2 configs wrote `null` or a `{line, activeLevel, pulseMs}`
+ * object: both mean "the amplifier has a remote-on line" and become true.)
  */
-function normalizeRemoteOn(raw, where, errors) {
-  if (raw === undefined || raw === null || raw === false) return null;
-  if (typeof raw !== 'object' || Array.isArray(raw)) {
-    errors.push(`${where} must be an object { line, activeLevel, pulseMs } or null`);
-    return null;
-  }
-  const line = String(raw.line || 'dtr').trim().toLowerCase();
-  if (line !== 'dtr' && line !== 'rts') errors.push(`${where}.line must be dtr or rts`);
-  if (typeof raw.activeLevel !== 'boolean') {
-    errors.push(`${where}.activeLevel must be true or false (the level that wakes the amplifier)`);
-  }
-  const pulseMs = Number(raw.pulseMs === undefined || raw.pulseMs === null ? DEFAULT_REMOTE_ON_PULSE_MS : raw.pulseMs);
-  if (!Number.isInteger(pulseMs) || pulseMs < 10 || pulseMs > 10000) {
-    errors.push(`${where}.pulseMs must be 10..10000 (milliseconds)`);
-  }
-  return { line, activeLevel: Boolean(raw.activeLevel), pulseMs };
+function normalizeRemoteOn(raw) {
+  return raw !== false;
 }
 
 /** One amplifier entry of the config, validated and cleaned (kind-specific fields only). */
@@ -121,7 +108,7 @@ function normalizeAmplifier(amp, i, errors, ids, pgxlPorts) {
     if (!portPath) errors.push(`${where}.path is required (e.g. COM3)`);
     const model = String(amp.model || '2K-FA');
     if (!SPE_MODELS.includes(model)) errors.push(`${where}.model must be one of ${SPE_MODELS.join(', ')}`);
-    const remoteOn = normalizeRemoteOn(amp.remoteOn, `${where}.remoteOn`, errors);
+    const remoteOn = normalizeRemoteOn(amp.remoteOn);
     return { id, name, kind: amp.kind, path: portPath, model, pgxlPort, remoteOn };
   }
   // rfkit-rest: the amplifier's REST API on the LAN (vendor document RFKIT API 0.9.0)
@@ -204,5 +191,5 @@ class ConfigStore {
 
 module.exports = {
   ConfigStore, SCHEMA_VERSION, AMP_KINDS, SPE_MODELS, STEPS, emptyConfig, migrate, normalizeConfig,
-  FIRST_PGXL_PORT, DEFAULT_RFKIT_HTTP_PORT, DEFAULT_REMOTE_ON_PULSE_MS,
+  FIRST_PGXL_PORT, DEFAULT_RFKIT_HTTP_PORT,
 };

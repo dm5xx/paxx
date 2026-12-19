@@ -6,7 +6,10 @@ const { sumBytes } = require('../src/drivers/spe-expert/frames');
 const { LINK } = require('../src/core/model/state');
 
 /** Short timeouts and poll interval so the tests run in milliseconds. */
-const FAST = { pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs: 80, missRetryMs: 2 };
+const FAST = {
+  pollIntervalMs: 5, echoTimeoutMs: 40, statusTimeoutMs: 40, powerOnTimeoutMs: 80, missRetryMs: 2,
+  powerOnLeadMs: 3, powerOnPulseMs: 5, // the power-on pin sequence, shortened for the tests
+};
 
 /** Polls a predicate until it holds (or fails after timeoutMs). */
 async function waitFor(predicate, timeoutMs = 2000) {

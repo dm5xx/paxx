@@ -39,9 +39,9 @@ function wiredPortClass(sims) {
 const demo = (process.env.DEMO || '').split(',');
 const pgxlBase = Number(process.env.DEMO_PGXL_BASE || 19008);
 
-// SPE 2K-FA on COM3 has a remote-on line (DTR, high) configured: its ON key is usable; the second SPE has none
+// SPE 2K-FA on COM3 has a remote-on line: its ON key is usable; the second SPE has none (ON greyed out)
 const sims = {
-  COM3: new SpeSimulator({ remoteOn: { line: 'dtr', activeLevel: true } }),
+  COM3: new SpeSimulator({ remoteOn: true }),
   COM4: new SpeSimulator(),
 };
 const rfkit = new RfkitSimulator();
@@ -56,10 +56,9 @@ const store = new MemoryStore({
   'config.json': {
     schemaVersion: 2,
     amplifiers: [
-      { id: 'spe1', name: 'SPE 2K-FA (COM3)', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: pgxlBase,
-        remoteOn: { line: 'dtr', activeLevel: true, pulseMs: 500 } },
+      { id: 'spe1', name: 'SPE 2K-FA (COM3)', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: pgxlBase, remoteOn: true },
       { id: 'rfkit1', name: 'RF-KIT (192.168.1.50)', kind: 'rfkit-rest', host: '192.168.1.50', httpPort: 8080, modifiedServer: false, pgxlPort: pgxlBase + 1 },
-      { id: 'spe2', name: 'SPE 2K-FA (COM4)', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: pgxlBase + 2 },
+      { id: 'spe2', name: 'SPE 2K-FA (COM4)', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: pgxlBase + 2, remoteOn: false },
     ],
     combiner: false,
     pgxl: { enabled: true, host: '127.0.0.1' },

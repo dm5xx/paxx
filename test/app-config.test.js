@@ -50,6 +50,16 @@ const TWO_AMPS = {
   pgxl: { enabled: true, host: '127.0.0.1' },
 };
 
+/** Polls a predicate until it holds (test helper). */
+async function until(predicate, timeoutMs = 4000, label = 'condition') {
+  const start = Date.now();
+  for (;;) {
+    if (predicate()) return;
+    if (Date.now() - start > timeoutMs) throw new Error(`timeout waiting for ${label}`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 /** A currently free TCP port on 127.0.0.1 (for fixed PGXL ports in a test). */
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -400,16 +410,16 @@ test('an RF-KIT amplifier from the config (simulated REST device) runs next to S
   }
 });
 
-test('remote-on from the config: power.on wakes an amplifier that was switched off', async () => {
-  const simA = new SpeSimulator({ remoteOn: { line: 'dtr', activeLevel: true } });
+test('remote-on from the config: power.off then power.on wakes the amplifier, without remoteOn it is refused', async () => {
+  const simA = new SpeSimulator({ remoteOn: true });
   const simB = new SpeSimulator();
   const store = new MemoryStore({
     'config.json': {
       schemaVersion: 2,
       amplifiers: [
-        { id: 'spe1', name: 'One', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: 0,
-          remoteOn: { line: 'dtr', activeLevel: true, pulseMs: 10 } },
-        { id: 'spe2', name: 'Two', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: 0 },
+        { id: 'spe1', name: 'One', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: 0, remoteOn: true },
+        // remoteOn left out means the default (on); false switches the ON key / power.on off
+        { id: 'spe2', name: 'Two', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: 0, remoteOn: false },
       ],
       pgxl: { enabled: false, host: '127.0.0.1' },
     },
@@ -431,20 +441,14 @@ test('remote-on from the config: power.on wakes an amplifier that was switched o
     // switch it off: the amplifier goes silent
     const off = await post(info.url, { type: 'power.off' }, 'spe1');
     assert.equal(off.phase, 'accepted');
-    await new Promise((resolve, reject) => {
-      const start = Date.now();
-      const tick = () => {
-        if (simA.poweredOff) return resolve();
-        if (Date.now() - start > 2000) return reject(new Error('simulator did not power off'));
-        setTimeout(tick, 10);
-      };
-      tick();
-    });
-    // the remote-on pulse wakes it again (the answer may be the early "accepted": the driver waits for a status)
+    await until(() => simA.poweredOff, 2000, 'simulator power off');
+    // the remote-on pulse sequence wakes it again (the answer may be the early "accepted": the driver
+    // pulses DTR/RTS and waits for a status)
     const on = await post(info.url, { type: 'power.on' }, 'spe1');
     assert.ok(['accepted', 'confirmed'].includes(on.phase), `unexpected phase ${on.phase}`);
+    await until(() => simA.poweredOff === false, 4000, 'simulator wake up');
     await waitState(info.url, (b) => b.amplifiers[0].link === 'connected' && b.amplifiers[0].state.mode === 'standby');
-    assert.equal(simA.poweredOff, false);
+    assert.deepEqual(simA.lines, { dtr: true, rts: false }); // the sequence ends DTR high / RTS low
     // the amplifier without a remote-on line refuses honestly
     const refused = await post(info.url, { type: 'power.on' }, 'spe2');
     assert.equal(refused.phase, 'not-supported');

@@ -178,12 +178,13 @@ cluster *Linear amplifier*.
 - **Right keys**: POWER steps the power level. DISPLAY, CAT, ←, → and SET press the amplifier's own keys
   (their effect is on its display only, so Paxx reports them as *accepted* when the amplifier echoes the
   key). OFF switches the amplifier off. **ON** wakes it again: the SPE protocol has **no power-ON command** —
-  the amplifier is switched on by a short pulse on a serial control line (DTR or RTS). Tick **Remote ON** in
-  the amplifier's Settings row and choose line, active level and pulse length; without that setting the key
-  stays greyed out ("not supported by this amplifier"). After OFF the amplifier is silent (the box shows
-  offline and every other key is greyed out) and ON stays usable — the pulse wakes it. The 2K-FA's line and
-  active level are not measured yet: if the pulse does not wake the amplifier, try the other line or level.
-  OPERATE toggles standby / operate; the key is amber while the amplifier is in operate.
+  the Expert powers on through a pulse on the serial control lines, and Paxx sends the standard sequence
+  (DTR on 100 ms, DTR off + RTS on 1000 ms, DTR on + RTS off). It is enabled by default (**Remote ON** in
+  the amplifier's Settings row; untick it to grey the ON key out). After OFF the amplifier is silent (the
+  box shows offline and the other keys are greyed out) and **ON** and **OPERATE** stay usable: OPERATE pulses
+  the remote-on line first and then switches the amplifier to operate — also through the HTTP API and the
+  PGXL bridge (`operate=1` wakes an off amplifier the same way). OPERATE toggles standby / operate; the key
+  is amber while the amplifier is in operate.
 - **LEDs**: ON is lit while the amplifier answers, OP while it is in operate, TX while it transmits.
 - **TUNE needs two clicks**: the first click arms the key (the hint line says so), the second within three
   seconds sends it. TUNE only works while the amplifier is in standby; in operate the command is refused
@@ -294,8 +295,8 @@ demo it is read-only and says so):
   while Combiner mode is on, or `disabled`, or the reason an endpoint could not start.
 - **Amplifiers** — one row per amplifier: **Name**, **Type** and the connection of that type:
   - *SPE Expert (serial, COM port)*: COM port (dropdown of the ports found on this computer), model
-    (Expert 2K-FA / 1.3K-FA) and **Remote ON** — tick it to give the amplifier a power-on line: **Line**
-    DTR/RTS, **Active** high/low, **Pulse ms** (10–10000, default 500);
+    (Expert 2K-FA / 1.3K-FA) and **Remote ON** (ticked by default: the ON key and the OPERATE wake-up send
+    the standard SPE power-on pulse on the control lines; untick it to grey the ON key out);
   - *RF-KIT (REST API, network)*: **Host** (IP address or host name), **HTTP port** (default 8080) and the
     checkbox **modified REST server (TUNE)**;
   - and its **PGXL port** (0 = any free port; non-zero ports must be different from each other).
@@ -327,7 +328,7 @@ next ports after it, `combined` is dropped).
   "schemaVersion": 2,
   "amplifiers": [
     { "id": "spe1", "name": "SPE 2K-FA (COM3)", "kind": "spe-serial", "path": "COM3", "model": "2K-FA", "pgxlPort": 9008,
-      "remoteOn": { "line": "dtr", "activeLevel": true, "pulseMs": 500 } },
+      "remoteOn": true },
     { "id": "rfkit1", "name": "RF-KIT (192.168.1.50)", "kind": "rfkit-rest",
       "host": "192.168.1.50", "httpPort": 8080, "modifiedServer": false, "pgxlPort": 9009 }
   ],
@@ -340,7 +341,7 @@ next ports after it, `combined` is dropped).
 |---|---|
 | `amplifiers[].id` | unique id; used by the HTTP API (`?amplifier=<id>`) and the PGXL endpoint targets |
 | `amplifiers[].name` | display name (Conditions, Activity, Settings) |
-| `amplifiers[].kind` | `spe-serial` (fields `path`, `model` ∈ `2K-FA`, `1.3K-FA`, optional `remoteOn`: `{ line: "dtr" \| "rts", activeLevel: true \| false, pulseMs: 10–10000 }` or `null` = no ON key; SPE only) or `rfkit-rest` (fields `host`, `httpPort` 1–65535, `modifiedServer` true/false) |
+| `amplifiers[].kind` | `spe-serial` (fields `path`, `model` ∈ `2K-FA`, `1.3K-FA`, `remoteOn` boolean, default true: ON key / OPERATE wake-up by the standard SPE power-on pulse on DTR/RTS, `false` = no ON key; old 0.4.2 values `null` or `{line, activeLevel, pulseMs}` become true) or `rfkit-rest` (fields `host`, `httpPort` 1–65535, `modifiedServer` true/false) |
 | `amplifiers[].pgxlPort` | TCP port of this amplifier's PGXL endpoint; 0 = any free port; non-zero ports must be unique |
 | `combiner` | Combiner mode on/off (the switch in Global settings writes it at once) |
 | `pgxl.enabled` | PGXL endpoints on/off |
@@ -398,8 +399,8 @@ default target = the first amplifier; in Combiner mode the synced commands reach
 
 | Command | Fields | Notes |
 |---|---|---|
-| `operate.set` | `operate: true \| false` | standby / operate, read back |
-| `power.off` / `power.on` | — | SPE: off key; on = remote-on pulse (`remoteOn` in the config), confirmed when a status answers again |
+| `operate.set` | `operate: true \| false` | standby / operate, read back; on a switched-off SPE amplifier the remote-on pulse wakes it first |
+| `power.off` / `power.on` | — | SPE: off key; on = the standard power-on pulse on DTR/RTS (default, `remoteOn: false` disables), confirmed when a status answers again |
 | `band.set` | `metres`: 160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4 | SPE; see the band note above |
 | `band.step` | `direction: "up" \| "down"` | SPE |
 | `antenna.set` | `antenna: 1..6` | SPE 1–6, RF-KIT 1–4 |
@@ -480,7 +481,7 @@ npm run context     # regenerate .claude/context/code-index.md pick up new files
 npm run dist        # electron-builder NSIS installer → dist/Paxx-Setup-<version>.exe (+ latest.yml)
 ```
 
-There is no CI — every check runs locally before a push. 178 node tests and 24 Playwright tests (single
+There is no CI — every check runs locally before a push. 180 node tests and 24 Playwright tests (single
 amplifier 9, three amplifiers 6, screenshots 9) are green, with coverage gates per layer (core ≥ 90 % lines,
 drivers ≥ 90 %, endpoints ≥ 85 %, adapters / server / app ≥ 80 %, every file ≥ 60 %) and a file that no
 test loads fails the gate.
@@ -573,12 +574,13 @@ frequency counter); the keys are acknowledged but the band stays. Paxx reports t
 STANDBY"), and TUNE needs two clicks in Paxx (the first arms the key).
 
 **SPE Expert: OFF switched it off, ON is greyed out or does nothing.** The protocol has no power-ON
-command; ON sends a remote-on pulse on a serial control line. Greyed out means no remote-on line is
-configured: tick **Remote ON** in the amplifier's Settings row (Line DTR/RTS, Active high/low, Pulse ms)
-and Save & apply. If the pulse does not wake the amplifier, the activity says "no answer after the
-remote-on pulse" (unknown outcome) — the 2K-FA's line and active level are not measured yet, so try the
-other line or the other level. While the amplifier is off its box shows offline and only ON stays usable.
-An amplifier without a remote-on line answers `not-supported` (HTTP API) / keeps ON greyed out (UI).
+command; ON sends the standard SPE power-on pulse on the serial control lines (DTR on 100 ms, DTR off +
+RTS on 1000 ms, DTR on + RTS off). Greyed out means **Remote ON** is unticked in the amplifier's Settings
+row (it is on by default) — tick it and Save & apply. If the pulse does not wake the amplifier, the
+activity says "no answer after the remote-on pulse" (unknown outcome): check the USB/serial cable and
+that the amplifier's power switch is on at the front panel. While the amplifier is off its box shows
+offline and only **ON** and **OPERATE** stay usable (OPERATE wakes the amplifier and then switches it to
+operate). With `remoteOn: false` the amplifier answers `not-supported` (HTTP API) / keeps ON greyed out.
 
 **RF-KIT does not connect.** Open `http://<address>:<port>/info` in a browser on the same network — it must
 answer a short JSON document; otherwise check address, HTTP port (default 8080) and the firewall. Paxx
@@ -614,9 +616,10 @@ names every issue). Deleting `config.json` gives a fresh first-start scan.
   is exercised against the simulator in the tests, **not yet on real RF-KIT hardware**. Open details from
   that design note: the unit strings the amplifier actually sends, the vocabulary of the `/data` status
   text, `false` vs `OFF` as tuner mode, real poll latency at 250 ms.
-- The SPE remote-on line (DTR/RTS, active level) that wakes a 2K-FA from OFF is configurable per
-  amplifier, but the correct line and level of the real amplifier have not been measured yet (default:
-  DTR, high, 500 ms). If the pulse does not wake it, try the other line or level.
+- The SPE power-on pulse sequence is AetherSDR's field-proven one (its design note §4, carried verbatim
+  from a reference application and bench-checked there on a real 1.5K-FA: RTS carries the 1 s pulse, DTR
+  high at rest is harmless). It has not been exercised on this station's 2K-FA yet; a real amplifier that
+  stays silent after ON would show "no answer after the remote-on pulse".
 - The HTTP API is unauthenticated and bound to `127.0.0.1` by default; put it behind a firewall / reverse
   proxy if you expose it to a network.
 - Installers are built for Windows (x64) only. The code itself is plain Node.js and could run elsewhere.

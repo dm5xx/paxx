@@ -9,7 +9,7 @@ const { LINK } = require('../src/core/model/state');
 const { TYPES } = require('../src/core/model/commands');
 const { FAST, setup, waitFor } = require('./spe-helpers');
 
-const REMOTE_ON = { line: 'dtr', activeLevel: true, pulseMs: 5 };
+const REMOTE_ON = true; // the amplifier has a remote-on line: the standard SPE power-on sequence works
 
 test('power.off echoes the SWITCH OFF key and the amplifier goes silent', async () => {
   const { sim, driver } = await setup();
@@ -49,8 +49,8 @@ test('power.on needs a transport that can drive a control line', async () => {
   }
 });
 
-test('the remote-on pulse wakes the simulator and is confirmed by a status', async () => {
-  const { sim, driver } = await setup({ remoteOn: { line: 'dtr', activeLevel: true } }, { remoteOn: REMOTE_ON });
+test('the standard SPE power-on sequence wakes the simulator and is confirmed by a status', async () => {
+  const { sim, driver } = await setup({ remoteOn: true }, { remoteOn: REMOTE_ON });
   try {
     assert.equal(driver.capabilities.powerOn, true);
     await driver.execute({ type: TYPES.POWER_OFF });
@@ -59,6 +59,36 @@ test('the remote-on pulse wakes the simulator and is confirmed by a status', asy
     assert.equal(res.phase, OUTCOME.CONFIRMED);
     assert.equal(sim.poweredOff, false);
     await waitFor(() => driver.link === LINK.CONNECTED);
+    // the pulse sequence ends with DTR high and RTS low (RTS carries the 1 s power pulse)
+    assert.deepEqual(sim.lines, { dtr: true, rts: false });
+  } finally {
+    await driver.stop();
+  }
+});
+
+test('operate.set on a switched-off amplifier pulses the remote-on line first, then switches to operate', async () => {
+  const { sim, driver } = await setup({ remoteOn: true, mode: 'S' }, { remoteOn: REMOTE_ON });
+  try {
+    await driver.execute({ type: TYPES.POWER_OFF });
+    await waitFor(() => driver.link === LINK.DISCONNECTED);
+    const res = await driver.execute({ type: TYPES.OPERATE_SET, operate: true });
+    assert.equal(res.phase, OUTCOME.CONFIRMED);
+    assert.equal(sim.poweredOff, false);
+    assert.equal(sim.amp.mode, 'O');
+    assert.equal(driver.state.mode, 'operate');
+  } finally {
+    await driver.stop();
+  }
+});
+
+test('operate.set on a switched-off amplifier without a remote-on line says so', async () => {
+  const { driver } = await setup(); // no remoteOn line
+  try {
+    await driver.execute({ type: TYPES.POWER_OFF });
+    await waitFor(() => driver.link === LINK.DISCONNECTED);
+    const res = await driver.execute({ type: TYPES.OPERATE_SET, operate: true });
+    assert.equal(res.phase, OUTCOME.UNKNOWN);
+    assert.equal(res.reason, 'no status from amplifier');
   } finally {
     await driver.stop();
   }

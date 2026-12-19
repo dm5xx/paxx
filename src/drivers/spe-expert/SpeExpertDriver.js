@@ -14,6 +14,9 @@ const POLL_INTERVAL_MS = 500; // about twice per second (third-party observation
 const ECHO_TIMEOUT_MS = 1000;
 const STATUS_TIMEOUT_MS = 1000;
 const POWER_ON_TIMEOUT_MS = 15000;
+/** Standard SPE power-on sequence on the control lines: DTR lead-in, then the 1 s RTS pulse (AetherSDR §4). */
+const POWER_ON_DTR_LEAD_MS = 100;
+const POWER_ON_RTS_PULSE_MS = 1000;
 const FAIL_LIMIT = 3; // unanswered status requests in a row before the link counts as disconnected
 const RECONNECT_MS = 2000; // delay before a reopened transport after the link dropped (USB hiccup)
 const STATUS_TRIES = 2; // status requests tried before a command gives up
@@ -45,10 +48,10 @@ const BASE_CAPABILITIES = Object.freeze({
 
 /**
  * @param {string} model  '2K-FA' | '1.3K-FA'
- * @param {{remoteOn?: object|null}} [options]  powerOn is only offered when a remote-on pulse is configured
+ * @param {{remoteOn?: boolean}} [options]  powerOn is only offered when the amplifier has a remote-on line
  * @returns {object} capabilities for core/model/capabilities
  */
-function capabilitiesFor(model, { remoteOn = null } = {}) {
+function capabilitiesFor(model, { remoteOn = false } = {}) {
   const base = BASE_CAPABILITIES[model];
   if (!base) throw new Error(`unknown SPE Expert model: ${model}`);
   return Object.freeze({ ...base, powerOn: Boolean(remoteOn) });
@@ -60,7 +63,7 @@ function capabilitiesFor(model, { remoteOn = null } = {}) {
  * Transport port (injected; SpeSimulator is the reference implementation for tests):
  *   { open?() -> Promise|void, close?() -> Promise|void, write(buffer) -> Promise|void,
  *     on('data', chunk), on('close'), on('error'),
- *     setLine?(line: 'dtr'|'rts', level: boolean) -> Promise|void }   // only used for power.on
+ *     setLine?(line: 'dtr'|'rts', level: boolean) -> Promise|void }   // power.on: the standard remote-on pulse
  *
  * All keys of the protocol are relative or toggles and the ACK only echoes the key; the proof is the
  * 67-byte status (key 0x90). Every absolute command therefore becomes a short key sequence with a status
@@ -71,22 +74,27 @@ function capabilitiesFor(model, { remoteOn = null } = {}) {
  */
 class SpeExpertDriver extends EventEmitter {
   /**
-   * @param {{transport: object, model?: string, remoteOn?: {line: 'dtr'|'rts', activeLevel: boolean, pulseMs: number}|null,
+   * @param {{transport: object, model?: string, remoteOn?: boolean,
    *          pollIntervalMs?: number, echoTimeoutMs?: number, statusTimeoutMs?: number, powerOnTimeoutMs?: number,
+   *          powerOnLeadMs?: number, powerOnPulseMs?: number,
    *          reconnectMs?: number, timers?: object, log?: Function}} options
+   *   remoteOn: the amplifier has a remote-on line (DTR/RTS): the ON key and the wake-up of OPERATE work
    */
   constructor({
-    transport, model = '2K-FA', remoteOn = null, pollIntervalMs = POLL_INTERVAL_MS,
+    transport, model = '2K-FA', remoteOn = false, pollIntervalMs = POLL_INTERVAL_MS,
     echoTimeoutMs = ECHO_TIMEOUT_MS, statusTimeoutMs = STATUS_TIMEOUT_MS, powerOnTimeoutMs = POWER_ON_TIMEOUT_MS,
+    powerOnLeadMs = POWER_ON_DTR_LEAD_MS, powerOnPulseMs = POWER_ON_RTS_PULSE_MS,
     reconnectMs = RECONNECT_MS, missRetryMs = MISS_RETRY_MS, timers = DEFAULT_TIMERS, log = () => {},
   } = {}) {
     super();
     if (!transport) throw new Error('transport is required');
     this.transport = transport;
     this.model = model;
-    this.remoteOn = remoteOn;
-    this.capabilities = capabilitiesFor(model, { remoteOn });
+    this.remoteOn = Boolean(remoteOn);
+    this.capabilities = capabilitiesFor(model, { remoteOn: this.remoteOn });
     this.pollIntervalMs = pollIntervalMs;
+    this.powerOnLeadMs = powerOnLeadMs;
+    this.powerOnPulseMs = powerOnPulseMs;
     this.echoTimeoutMs = echoTimeoutMs;
     this.statusTimeoutMs = statusTimeoutMs;
     this.powerOnTimeoutMs = powerOnTimeoutMs;
@@ -405,7 +413,17 @@ class SpeExpertDriver extends EventEmitter {
 
   async setOperate(operate) {
     const want = operate ? MODE.OPERATE : MODE.STANDBY;
-    if (!(await this.ensureStatus())) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+    if (!(await this.ensureStatus())) {
+      // the amplifier is silent (switched off or not ready): the remote-on pulse wakes it first, then
+      // the OPERATE key does the rest - pressing OPERATE on an off amplifier switches it on and operating
+      if (!this.remoteOn) return result(OUTCOME.UNKNOWN, { reason: 'no status from amplifier' });
+      const woke = await this.powerOn();
+      if (woke.phase !== OUTCOME.CONFIRMED) {
+        return result(OUTCOME.UNKNOWN, {
+          reason: `amplifier off, wake-up failed: ${woke.reason || woke.phase}`,
+        });
+      }
+    }
     if (this.state.mode === want) return result(OUTCOME.CONFIRMED);
     const step = await this.pressAndRead(KEYS.OPERATE, { verify: (s) => s.mode === want });
     if (!step.ok) return result(OUTCOME.UNKNOWN, { reason: step.reason });
@@ -499,8 +517,11 @@ class SpeExpertDriver extends EventEmitter {
   }
 
   /**
-   * Remote-on pulse on a control line of the transport (DTR/RTS). Line and level come from the
-   * configuration; they are NOT measured on a 2K-FA yet (~/knowledge/proto/spe-expert.md, open question).
+   * Switches a powered-off amplifier on: the protocol has no power-ON command, the Expert powers on
+   * through a pulse on the serial control lines. The sequence is the field-proven SPE one (AetherSDR
+   * spe-expert-amplifier-design.md §4, carried verbatim from a reference application and bench-checked
+   * on a real 1.5K-FA: RTS carries the 1 s power pulse, DTR high is the harmless idle state):
+   *   DTR on, 100 ms -> DTR off + RTS on, 1000 ms -> DTR on + RTS off
    * Confirmed when the amplifier answers a status request again.
    */
   async powerOn() {
@@ -508,10 +529,13 @@ class SpeExpertDriver extends EventEmitter {
     if (typeof this.transport.setLine !== 'function') {
       return result(OUTCOME.FAILED, { reason: 'the transport cannot drive a control line' });
     }
-    const { line, activeLevel, pulseMs } = this.remoteOn;
-    await this.transport.setLine(line, activeLevel);
-    await this.sleep(pulseMs);
-    await this.transport.setLine(line, !activeLevel);
+    await this.transport.setLine('dtr', true);
+    await this.sleep(this.powerOnLeadMs);
+    await this.transport.setLine('dtr', false);
+    await this.transport.setLine('rts', true);
+    await this.sleep(this.powerOnPulseMs);
+    await this.transport.setLine('dtr', true);
+    await this.transport.setLine('rts', false);
     const attempts = Math.max(1, Math.ceil(this.powerOnTimeoutMs / (this.pollIntervalMs + this.statusTimeoutMs)));
     for (let i = 0; i < attempts; i += 1) {
       await this.sleep(this.pollIntervalMs);
