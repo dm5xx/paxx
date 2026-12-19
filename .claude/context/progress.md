@@ -70,6 +70,14 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: user: look at AetherSDR (github) for how a PGXL client connects. Read aethersdr/AetherSDR
+  PgxlConnection.cpp/.h, tests/pgxl_direct_protocol_test.cpp, docs/pgxl-telemetry-source-evidence.md (GPL-3.0,
+  facts only): handshake = wait for V<x.y.z>[ AUTH], then info + setup read + status; poll status 250 ms RX /
+  100 ms TX; R<seq>|code|body with 0 = OK, refusal codes 50000013 (bad parameter) / 50000015 (unknown command)
+  with empty body; info reply example; setup write carries the whole group (fanmode=CONTEST); S<n>| pushes
+  with optional prefix word; M|<text> alert; auth command code=<authcode> -> R1|0|Authorized. Recorded in
+  docs/protocol/pgxl-client-expectations.md + knowledge powergenius-xl.md. pgxl-probe now answers info,
+  setup read, setup writes (fanmode/nickname state) and status in those formats; verified locally.
 - 2026-12-19: PGXL capture 2 attempt: OpsLog amp card said "not connected" with `read tcp 127.0.0.1:50950 ->
   127.0.0.1:9008 i/o timeout`; the log has only the first connection (:50855) -> second connection from
   another source port was never accepted by the single-client probe. pgxl-probe.ps1 rewritten for several

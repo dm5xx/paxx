@@ -51,8 +51,10 @@ With the current setup OpsLog drives the Expert over a COM port. For the bridge,
 configured for a **PowerGenius XL** (direct TCP, default port 9008) - and that is exactly what this probe
 listens for. It pretends to be a PGXL, logs every line OpsLog sends and answers in the documented formats
 (banner `V3.9.9\r\n`, requests `C<seq>|<command>\n`, replies `R<seq>|0|<message>`) with placeholder data
-(`nickname=PAXX_PROBE`, state STANDBY, band 20 m). The goal is the capture of OpsLog's command set and its
-expectations, not an exact amplifier.
+(`nickname=PAXX_PROBE`, state STANDBY, band 20 m). It answers `info`, `setup read`, `status`, the
+configuration reads and `setup ...` writes (fan mode / nickname change its state, like a real amplifier)
+- reply formats as in the AetherSDR protocol tests (`docs/protocol/pgxl-client-expectations.md`). The goal
+is the capture of OpsLog's command set and its expectations, not an exact amplifier.
 
 1. Start the probe first (it listens for 120 seconds):
 

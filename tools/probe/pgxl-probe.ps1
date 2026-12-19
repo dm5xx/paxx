@@ -24,12 +24,29 @@ function Add-Log([string]$text) {
 }
 
 $banner = 'V3.9.9'
-$statusLine = 'state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=STANDARD meffa=OFF unkey=0 antA=0 ants=0'
+$script:nickname = 'PAXX_PROBE'
+$script:fanmode = 'STANDARD'
 
+function Get-StatusLine {
+  return ('state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=' + $script:fanmode + ' meffa=OFF unkey=0 antA=0 ants=0')
+}
+
+# Reply bodies follow the formats a real PGXL uses (seen in the AetherSDR protocol tests, see
+# docs/protocol/pgxl-client-expectations.md): info / setup read / status answer key=value pairs,
+# "setup <fields>" carries the whole group and changes fanmode/nickname here.
 function Get-Reply([string]$command) {
   $cmd = $command.Trim()
-  if ($cmd -match '^status\b') { return $statusLine }
-  if ($cmd -match '^setup read\b') { return 'nickname=PAXX_PROBE fanmode=STANDARD meffa=OFF ledintens=50' }
+  if ($cmd -match '^status\b') { return (Get-StatusLine) }
+  if ($cmd -match '^info\b') { return 'serial=PAXX-0000 version=3.9.9 protocol=1.0 mains=240' }
+  if ($cmd -match '^setup read\b') {
+    return ('nickname=' + $script:nickname + ' ledintens=141 txdelay=16 inactivity-timeout=0 fanmode=' + $script:fanmode + ' meffa=OFF')
+  }
+  if ($cmd -match '^setup\s+(.+)$') {
+    $fields = $Matches[1]
+    if ($fields -match 'fanmode=(\w+)') { $script:fanmode = $Matches[1] }
+    if ($fields -match 'nickname=(\S+)') { $script:nickname = $Matches[1] }
+    return ''
+  }
   if ($cmd -match '^ifconf read\b') { return 'address=192.168.1.50 netmask=255.255.255.0 gateway=192.168.1.1 dhcp=false dhcpstatus=OFF address-status=192.168.1.50 netmask-status=255.255.255.0 gateway-status=192.168.1.1' }
   if ($cmd -match '^catradio read') { return 'type=None baud=9600 parity=N stopbits=1 civ=00 active=0' }
   if ($cmd -match '^flexradio read') { return 'serial=0000-0000-0000-0000 txant=ANT1 ptt=LAN active=0' }

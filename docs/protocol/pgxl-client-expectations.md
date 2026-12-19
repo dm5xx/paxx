@@ -32,6 +32,41 @@ log lines now name the client port as `RX <ms> :<port> <line>`). Capture 3 with 
 whether there is a second connection and what OpsLog sends on it (or expects - possibly an unsolicited
 `S<n>|...` status stream).
 
+## Reference client: AetherSDR (GPL-3.0, facts only)
+
+Source: `aethersdr/AetherSDR` `src/core/PgxlConnection.cpp` / `.h`, `tests/pgxl_direct_protocol_test.cpp`,
+`docs/pgxl-telemetry-source-evidence.md` (read 2026-12-19). A working PGXL client next to OpsLog - same
+protocol, more of it visible than in the API document.
+
+- **Handshake**: TCP connect, then **wait for the version line** `V<x.y.z>` (or `V<x.y.z> AUTH` when the
+  device asks for authorization). Only after it: send `info`, `setup read` (its sequence number is
+  remembered), `status` - then the client counts as connected and starts polling.
+- **Polling**: `status` every **250 ms** while receiving, **100 ms** while transmitting; the `state` field of
+  the status answers switches the rate. Reconnect attempt every 5 s.
+- **Frames**:
+  - `R<seq>|<code>|<body>` - `code` `0` = OK; any other code is a refusal with an **empty body**. Codes seen
+    on real amplifiers: `50000013` = bad parameter (a `setup` line with a value the amplifier will not take),
+    `50000015` = unknown command. An empty body with code `0` is a valid OK without data.
+  - `R<seq>|0|info` reply: `serial=10-200/24-0203  version=3.8.9 protocol=1.0 mains=240`.
+  - `setup read` reply (same shape as status, matched by its sequence number):
+    `ledintens=141 txdelay=16 inactivity-timeout=0` (+ `nickname`).
+  - `setup` **write** carries the whole group in one line: `setup fanmode=CONTEST`,
+    `setup nickname=PowerGeniusXL meffa=OFF` - that is how a fan mode is set (`STANDARD` / `CONTEST` /
+    `BROADCAST`; `meffa` `OFF` / `AUTO` / `STANDBY`). Reply `R<seq>|0|`.
+  - `S<n>|...` unsolicited status push, firmware-dependent shape: `S0|state=IDLE fanmode=CONTEST meffa=OFF`,
+    `S0|TRANSMIT_A id=39 vac=241 vdd=51.9 state=TRANSMIT_A`, even `S0|state state=TRANSMIT_B ...` (a prefix
+    word before the first `key=value`). Clients tolerate it, they poll `status` anyway.
+  - `M|<text>` alert (empty text = clear), broadcast to every connected client. Never captured on a PGXL,
+    inferred from the same vendor's tuner protocol.
+  - **Auth** (WAN, or a greeting with `AUTH`): firmware 3.9.1 expects `code=<authcode>` as command and answers
+    `R1|0|Authorized`.
+- Telemetry note (FW 3.9.8 capture): the PGXL meter yields about 10 distinct values per second however fast
+  it is polled; `fwd`, `swr`, `id`, `temp`, `hltemp`, `vdd`, `vac`, `fanmode`, `meffa` all arrive in the
+  `status` reply.
+
+The probe answers `info`, `setup read`, `setup <group>` (fanmode/nickname change its state), `status` and the
+configuration reads now; unknown commands still get `R<seq>|0|` (tolerant, a real PGXL would say `50000015`).
+
 ## Open (capture 2)
 
 - Operate/standby from the OpsLog amplifier card -> the reply/policy for that command.
