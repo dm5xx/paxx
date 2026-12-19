@@ -89,6 +89,9 @@ OpsLog sent (sequence numbers stripped):
 - **Fan mode is not on the OpsLog card** in this version (the wiki lists a Standard / Contest / Broadcast
   selector for the PGXL). No `setup` command appeared in the capture. The emulation keeps `setup read` /
   `setup fanmode=...` for other clients (AetherSDR, vendor utility); OpsLog does not use it here.
+- **OpsLog UI (French build, seen 2026-12-19)**: the amplifier state controls are labelled **Standby** and
+  **Operate** (not translated); the amplifier card sits in the **Station Control** tab. The English wiki's
+  "status chip / ON AIR" wording is not what the UI shows - use Standby / Operate in instructions.
 - No second connection showed up in this run; the `i/o timeout` of capture 2 did not recur with the
   multi-connection probe.
 
