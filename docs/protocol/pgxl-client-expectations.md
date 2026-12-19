@@ -67,9 +67,46 @@ protocol, more of it visible than in the API document.
 The probe answers `info`, `setup read`, `setup <group>` (fanmode/nickname change its state), `status` and the
 configuration reads now; unknown commands still get `R<seq>|0|` (tolerant, a real PGXL would say `50000015`).
 
-## Open (capture 2)
+## Capture 3: operate / standby (`test/fixtures/opslog-pgxl-operate.log`, 2026-12-19)
 
-- Operate/standby from the OpsLog amplifier card -> the reply/policy for that command.
-- Fan mode selector (Standard / Contest / Broadcast) -> the command and its reply.
-- Anything else the card offers and what OpsLog shows from the status fields (which keys does it read, which
-  values does it expect for fault display?).
+One connection (`:51221`), 60 s, probe answering `info`/`setup`/`status` in the AetherSDR formats. Commands
+OpsLog sent (sequence numbers stripped):
+
+| Count | Command |
+|---|---|
+| 240 | `status` |
+| 56 | `operate=1` |
+| 6 | `operate=0` |
+
+- **Handshake of OpsLog is just the banner + `status`**: no `info`, no `setup read` (unlike AetherSDR).
+- **Operate is a bare `key=value` command**: `C<seq>|operate=1` and `C<seq>|operate=0` - no verb, no
+  `amplifier set ...`. The reply `R<seq>|0|` (empty body) is accepted.
+- **What makes the toggle stick is the status**: about 150 ms after `operate=1` OpsLog asks `status` again.
+  While the probe kept answering `state=STANDBY`, the chip stayed orange and the operator had to click again
+  (bursts of `operate=1` every 140-200 ms, 56 times). The client reads operate from the `state` field:
+  `IDLE` = operate, `STANDBY` = standby. So the bridge has to apply the SPE change and have `state=IDLE` in
+  the status before/at that poll (early reply + SPE confirmation in time).
+- **Fan mode is not on the OpsLog card** in this version (the wiki lists a Standard / Contest / Broadcast
+  selector for the PGXL). No `setup` command appeared in the capture. The emulation keeps `setup read` /
+  `setup fanmode=...` for other clients (AetherSDR, vendor utility); OpsLog does not use it here.
+- No second connection showed up in this run; the `i/o timeout` of capture 2 did not recur with the
+  multi-connection probe.
+
+## Phase 5 reply policy (from the captures)
+
+- Connect: banner `V<version>\r\n` at once on every connection; `status` -> `R<seq>|0|<key=value line>`
+  immediately (poll rate of the client: ~250 ms, tolerate 4/s).
+- `operate=1|0`: reply `R<seq>|0|` when the SPE command is accepted (EarlyReplyGate), map to
+  `operate.set true|false`; status afterwards must show `state=IDLE` (operate, not transmitting) or
+  `state=STANDBY`; a failure/unknown after the early reply goes out as late notice.
+- Unsupported control (e.g. `setup fanmode=...` when the SPE cannot do it): refuse honestly (`50000013` /
+  `50000015` style code), never a silent OK - or accept it and map to nothing? Decide when a client sends it.
+- Everything else from the AetherSDR reference (info, setup read, S pushes) stays supported for other
+  clients.
+
+## Open
+
+- Which status keys OpsLog reads besides `state` (fault display? which key means "offline"?) - the card
+  could not be watched while the probe reported `STANDBY`; a new capture with the probe switching `IDLE`
+  will show whether the chip turns green.
+- Whether OpsLog reacts to the `S<n>|...` pushes at all (it polls `status` anyway).

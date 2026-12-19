@@ -70,6 +70,14 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: PGXL capture 3 with the multi-connection probe (60 s, one connection :51221, 240 status, 56
+  operate=1, 6 operate=0 -> fixture test/fixtures/opslog-pgxl-operate.log). **OpsLog switches with a bare
+  `C<seq>|operate=1` / `operate=0`**; R<seq>|0| empty body accepted. OpsLog takes operate from the status
+  `state` field (IDLE = operate, STANDBY = standby) and polls status ~150 ms after operate -> probe answered
+  STANDBY forever, so the chip stayed orange (user clicked many times). Handshake = banner + status only (no
+  info, no setup read). Fan mode selector is NOT on the OpsLog card; no setup command seen. Probe now
+  switches state IDLE/STANDBY on operate=1/0 (verified locally); zip copied to E:\paxx and extracted.
+  Reply policy for phase 5 written into docs/protocol/pgxl-client-expectations.md.
 - 2026-12-19: user: look at AetherSDR (github) for how a PGXL client connects. Read aethersdr/AetherSDR
   PgxlConnection.cpp/.h, tests/pgxl_direct_protocol_test.cpp, docs/pgxl-telemetry-source-evidence.md (GPL-3.0,
   facts only): handshake = wait for V<x.y.z>[ AUTH], then info + setup read + status; poll status 250 ms RX /

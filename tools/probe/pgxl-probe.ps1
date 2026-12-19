@@ -27,9 +27,10 @@ function Add-Log([string]$text) {
 $banner = 'V3.9.9'
 $script:nickname = 'PAXX_PROBE'
 $script:fanmode = 'STANDARD'
+$script:state = 'STANDBY'
 
 function Get-StatusLine {
-  return ('state=STANDBY bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=' + $script:fanmode + ' meffa=OFF unkey=0 antA=0 ants=0')
+  return ('state=' + $script:state + ' bandA=20 bandB=20 bsrcA=FLEX bsrcB=FLEX bsrcAutoA=1 bsrcAutoB=1 flexA=PAXX_PROBE flexB=PAXX_PROBE vac=230 vdd=0 id=0 peakid=0 fwd=30 peakfwd=30 swr=-60 temp=25 hltemp=25 cntfreq=0 cat1freq=0 cat2freq=0 biasA=RADIO_AB biasB=RADIO_AB fanmode=' + $script:fanmode + ' meffa=OFF unkey=0 antA=0 ants=0')
 }
 
 # Reply bodies follow the formats a real PGXL uses (seen in the AetherSDR protocol tests, see
@@ -38,6 +39,12 @@ function Get-StatusLine {
 function Get-Reply([string]$command) {
   $cmd = $command.Trim()
   if ($cmd -match '^status\b') { return (Get-StatusLine) }
+  # OpsLog switches the amplifier with a bare key=value command: "operate=1" / "operate=0".
+  # A real PGXL answers such a command with the new state in the next status: IDLE (operate) or STANDBY.
+  if ($cmd -match '^operate=([01])$') {
+    if ($Matches[1] -eq '1') { $script:state = 'IDLE' } else { $script:state = 'STANDBY' }
+    return ''
+  }
   if ($cmd -match '^info\b') { return 'serial=PAXX-0000 version=3.9.9 protocol=1.0 mains=240' }
   if ($cmd -match '^setup read\b') {
     return ('nickname=' + $script:nickname + ' ledintens=141 txdelay=16 inactivity-timeout=0 fanmode=' + $script:fanmode + ' meffa=OFF')

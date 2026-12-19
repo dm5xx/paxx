@@ -53,8 +53,10 @@ listens for. It pretends to be a PGXL, logs every line OpsLog sends and answers 
 (banner `V3.9.9\r\n`, requests `C<seq>|<command>\n`, replies `R<seq>|0|<message>`) with placeholder data
 (`nickname=PAXX_PROBE`, state STANDBY, band 20 m). It answers `info`, `setup read`, `status`, the
 configuration reads and `setup ...` writes (fan mode / nickname change its state, like a real amplifier)
-- reply formats as in the AetherSDR protocol tests (`docs/protocol/pgxl-client-expectations.md`). The goal
-is the capture of OpsLog's command set and its expectations, not an exact amplifier.
+- reply formats as in the AetherSDR protocol tests (`docs/protocol/pgxl-client-expectations.md`). OpsLog's
+own command `operate=1` / `operate=0` switches the probe between `state=IDLE` and `state=STANDBY`, so the
+OpsLog status chip turns green/orange as on a real amplifier. The goal is the capture of OpsLog's command
+set and its expectations, not an exact amplifier.
 
 1. Start the probe first (it listens for 120 seconds):
 
