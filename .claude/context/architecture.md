@@ -203,7 +203,9 @@ the frames came in 2 Read chunks, complete until a device error).
   temperatures/volts/SWR max, warnings/alarms joined, operate only if all operate, link only if all
   connected); capabilities = intersection.
 - `src/app/App.js`: normal start (`amplifier` option absent) loads `dataDir/config.json`; if none: scans the
-  serial ports, writes the config (found amps; `combined: found.length > 1`; PGXL on 9008/127.0.0.1), then
+  serial ports, writes the config (found amps; `combined: found.length > 1`; PGXL on 9008/127.0.0.1) - when
+  nothing is found (amp off, cable out) **no config is written** (`normalizeConfig(initial).config` only), so
+  the next start scans again - then
   starts runtime (router + AmplifierServices or group + drivers + PgxlServer). A port that cannot be opened
   is retried every `retryMs` (5 s) and does not stop the app (`SpeExpertDriver.start` keeps the driver
   startable after a failed open). `runtime.applyConfig(raw)` saves and rebuilds the runtime live (hub keeps

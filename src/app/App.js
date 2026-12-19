@@ -7,7 +7,7 @@ const { buildApiRoutes } = require('../server/ApiRoutes');
 const { BridgeRouter } = require('../core/bridge/BridgeRouter');
 const { AmplifierService } = require('../core/amp/AmplifierService');
 const { GroupAmplifierService } = require('../core/amp/GroupAmplifierService');
-const { ConfigStore, SCHEMA_VERSION } = require('../core/config/ConfigStore');
+const { ConfigStore, SCHEMA_VERSION, normalizeConfig } = require('../core/config/ConfigStore');
 const { SpeExpertDriver } = require('../drivers/spe-expert/SpeExpertDriver');
 const { SpeSimulator } = require('../drivers/spe-expert/SpeSimulator');
 const { scanSpePorts } = require('../drivers/spe-expert/SpeScanner');
@@ -233,15 +233,23 @@ function createApp({
         let config = runtime.configStore.load();
         if (!config) {
           const found = await scan();
-          config = runtime.configStore.save({
+          const initial = {
             schemaVersion: SCHEMA_VERSION,
             amplifiers: found.map((f, i) => ({
               id: `spe${i + 1}`, name: `SPE ${f.model} (${f.path})`, kind: 'spe-serial', path: f.path, model: f.model,
             })),
             combined: found.length > 1,
             pgxl: { enabled: true, port: 9008, host: '127.0.0.1' },
-          });
-          log(`first start: ${found.length} amplifier(s) found on the serial ports`);
+          };
+          if (found.length > 0) {
+            config = runtime.configStore.save(initial);
+            log(`first start: ${found.length} amplifier(s) found on the serial ports`);
+          } else {
+            // nothing found (amplifier off, cable out): do not save an empty list, so the next start
+            // scans the serial ports again; the Settings tab can still add and save an amplifier
+            config = normalizeConfig(initial).config;
+            log('first start: no amplifier found on the serial ports - scanning again on the next start');
+          }
         }
         runtime.config = config;
         await startRuntime(configSpec(config));

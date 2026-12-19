@@ -22,7 +22,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/app/
 
-- App.js (262)
+- App.js (270)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -136,6 +136,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   def: `read_lines`, `scan_js`, `scan_constants`, `main`
 - spe-diag.js (73)
   decl: `stamp`, `hex`, `send`, `sleep`
+- spe-live-check.js (96)
+  decl: `sleep`, `listPorts`, `waitForPort`, `getJson`, `waitState`
 - spe-probe.js (31)
   decl: `main`
 - spe-replay.js (63)
@@ -148,7 +150,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `makeService`
 - api.test.js (198)
   decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
-- app-config.test.js (201)
+- app-config.test.js (226)
   decl: `wiredPortClass`
 - bridge-router.test.js (86)
   decl: `makeAmp`

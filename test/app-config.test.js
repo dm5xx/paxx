@@ -64,7 +64,9 @@ test('first start scans the serial ports, writes the config and combines two amp
     assert.equal(saved.amplifiers[0].model, '2K-FA');
     assert.equal(saved.combined, true);
     assert.deepEqual(saved.pgxl, { enabled: true, port: 9008, host: '127.0.0.1' });
-    assert.equal(info.pgxl.port, 9008);
+    // the listener itself only when port 9008 was free (a running Paxx instance may hold it); the
+    // saved config always names 9008 (runtime.pgxlError carries the reason otherwise)
+    if (info.pgxl) assert.equal(info.pgxl.port, 9008);
 
     const state = await waitState(info.url, (b) => b.link === 'connected');
     assert.equal(state.amplifierId, 'combined');
@@ -79,6 +81,29 @@ test('first start scans the serial ports, writes the config and combines two amp
     assert.match(outcome.id, /^c\d+$/);
     assert.equal(sims.COM3.amp.mode, 'O');
     assert.equal(sims.COM4.amp.mode, 'O');
+  } finally {
+    await app.close();
+  }
+});
+
+test('a first start without any amplifier writes no config and scans again on the next start', async () => {
+  const store = new MemoryStore();
+  const logs = [];
+  const app = createApp({
+    log: (m) => logs.push(m),
+    store,
+    serialPortClass: wiredPortClass({}),
+    serialPortLister: async () => [{ path: 'COM9' }],
+  });
+  const info = await app.start({ port: 0 });
+  try {
+    assert.equal(store.read('config.json'), null);
+    assert.equal(app.runtime.config.amplifiers.length, 0);
+    assert.equal(app.runtime.editable, true);
+    assert.ok(logs.includes('first start: no amplifier found on the serial ports - scanning again on the next start'));
+    const state = await (await fetch(`${info.url}/api/v1/state`)).json();
+    assert.equal(state.link, 'disconnected');
+    assert.equal(state.amplifierId, null);
   } finally {
     await app.close();
   }

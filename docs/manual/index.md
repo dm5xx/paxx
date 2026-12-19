@@ -86,7 +86,8 @@ Paxx finds its amplifiers by itself. On the first start it looks at the serial p
 port is opened briefly with DTR/RTS low and asked for its status; only an SPE Expert answers), puts what it
 finds into the list of amplifiers and saves that in `config.json` in the data folder (`%APPDATA%\Paxx\data`
 for the installed app, `data` next to the sources for `npm start`). Every start after that uses the saved
-configuration. An amplifier that is switched off or a port that is busy does not stop Paxx: the window
+configuration. If nothing is found (amplifier off, cable out, USB port in an error state), Paxx saves
+nothing and scans again on the next start; the Settings tab can also scan and save at any time. An amplifier that is switched off or a port that is busy does not stop Paxx: the window
 opens, the amplifier shows as offline, and Paxx retries the port every five seconds.
 
 The **Settings** tab (next to Panel in the top bar) shows the configuration:

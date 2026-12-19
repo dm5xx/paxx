@@ -70,6 +70,11 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: user replugged the USB cable: Windows shows `USB Serial Converter` in status Error, problem
+  code 10 (CM_PROB_FAILED_START), no COM port -> the app was started with `npm run app` (Electron window,
+  UI 127.0.0.1, PGXL 9008 listening, zero amplifiers, link disconnected). Change: a first start that finds
+  no amplifier writes no config (normalizeConfig only), so the next start scans again; test added; the
+  first-start test tolerates a busy 9008 (running Paxx); .gitignore += dist.log, app.log.
 - 2026-12-19: user: "Operate gives unknown, the Expert is on COM7 here, test directly". Root cause found on
   real hardware: the Node `serialport` addon (11/12/13, node 24/26, Electron) delivers FTDI answers late and
   split on Windows (status frame only at the next write/on close, or only its 14-byte tail), so echo/status
