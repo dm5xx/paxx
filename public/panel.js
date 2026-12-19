@@ -8,8 +8,8 @@
 //
 // A panel spec describes the display cells, key clusters and LEDs of one amplifier family. Every key is
 // either bound to a generic Paxx command (core/model/commands.js) or shown disabled with the reason.
-// Keys that cannot be mapped yet (menu keys, L/C tune) stay visible but disabled: the panel shows what
-// the amplifier has, and why a button does nothing in Paxx.
+// All keys of the SPE protocol are bound (2026-12-19): manual tuner L/C (tuner.step), DISPLAY / CAT /
+// LEFT / RIGHT / SET (key.press); only ON stays disabled while no remote-on line is configured.
 
 export const PHASE_TEXT = Object.freeze({
   sending: 'sending',
@@ -45,6 +45,17 @@ export const ALARM_TEXT = Object.freeze({
 });
 
 const num = (value, suffix = '') => (value == null ? '-' : `${value}${suffix}`);
+/** True when the amplifier's capabilities list this panel / menu key (key.press). */
+const hasKey = (caps, key) => Array.isArray(caps.panelKeys) && caps.panelKeys.includes(key);
+
+/** Activity text of the panel / menu keys (key.press). */
+const KEY_PRESS_TEXT = Object.freeze({
+  display: 'Display',
+  cat: 'CAT setting',
+  left: 'Menu left',
+  right: 'Menu right',
+  set: 'Menu SET',
+});
 
 /** One-line text of a generic command, for the activity list. */
 export function commandText(command) {
@@ -61,6 +72,10 @@ export function commandText(command) {
       return 'Power level next';
     case 'tune.start':
       return 'Tune';
+    case 'tuner.step':
+      return `Tune ${String(command.part).toUpperCase()} ${command.direction === 'up' ? 'up' : 'down'}`;
+    case 'key.press':
+      return KEY_PRESS_TEXT[command.key] || `${command.key} key`;
     case 'power.off':
       return 'Switch off';
     case 'power.on':
@@ -102,12 +117,12 @@ function spePanel(model) {
         keys: [
           { id: 'input', label: 'INPUT', hint: 'Next input port', command: { type: 'input.next' }, needs: (c) => c.inputs > 1 },
           { id: 'ant', label: 'ANT', hint: 'Next antenna port', command: { type: 'antenna.next' }, needs: (c) => c.antennas > 1 },
-          { id: 'l-down', label: 'L \u25c4', hint: 'Tune L down - no Paxx command yet', disabled: true },
-          { id: 'l-up', label: 'L \u25ba', hint: 'Tune L up - no Paxx command yet', disabled: true },
+          { id: 'l-down', label: 'L \u25c4', hint: 'Manual tuner: L down', command: { type: 'tuner.step', part: 'l', direction: 'down' }, needs: (c) => Boolean(c.manualTune) },
+          { id: 'l-up', label: 'L \u25ba', hint: 'Manual tuner: L up', command: { type: 'tuner.step', part: 'l', direction: 'up' }, needs: (c) => Boolean(c.manualTune) },
           { id: 'band-down', label: '\u25c4 BAND', hint: 'Lower band', command: { type: 'band.step', direction: 'down' }, needs: (c) => c.bands.length > 0 },
           { id: 'band-up', label: 'BAND \u25ba', hint: 'Higher band', command: { type: 'band.step', direction: 'up' }, needs: (c) => c.bands.length > 0 },
-          { id: 'c-down', label: 'C \u25c4', hint: 'Tune C down - no Paxx command yet', disabled: true },
-          { id: 'c-up', label: 'C \u25ba', hint: 'Tune C up - no Paxx command yet', disabled: true },
+          { id: 'c-down', label: 'C \u25c4', hint: 'Manual tuner: C down', command: { type: 'tuner.step', part: 'c', direction: 'down' }, needs: (c) => Boolean(c.manualTune) },
+          { id: 'c-up', label: 'C \u25ba', hint: 'Manual tuner: C up', command: { type: 'tuner.step', part: 'c', direction: 'up' }, needs: (c) => Boolean(c.manualTune) },
           { id: 'tune', label: 'TUNE', hint: 'Start tuning (needs standby; click twice)', command: { type: 'tune.start' }, needs: (c) => c.tune, confirm: true, row: 'bottom' },
         ],
       },
@@ -115,13 +130,13 @@ function spePanel(model) {
         title: 'Linear amplifier',
         tone: 'amber',
         keys: [
-          { id: 'display', label: 'DISPLAY', hint: 'Display key - no Paxx command yet', disabled: true },
-          { id: 'left', label: '\u25c4', hint: 'Menu left - no Paxx command yet', disabled: true },
-          { id: 'right', label: '\u25ba', hint: 'Menu right - no Paxx command yet', disabled: true },
+          { id: 'display', label: 'DISPLAY', hint: 'Display key', command: { type: 'key.press', key: 'display' }, needs: (c) => hasKey(c, 'display') },
+          { id: 'left', label: '\u25c4', hint: 'Menu left', command: { type: 'key.press', key: 'left' }, needs: (c) => hasKey(c, 'left') },
+          { id: 'right', label: '\u25ba', hint: 'Menu right', command: { type: 'key.press', key: 'right' }, needs: (c) => hasKey(c, 'right') },
           { id: 'on', label: 'ON', hint: 'Switch on (remote-on pulse)', command: { type: 'power.on' }, needs: (c) => c.powerOn },
           { id: 'power', label: 'POWER', hint: 'Next power level', command: { type: 'powerlevel.next' }, needs: (c) => c.powerLevels.length > 1 },
-          { id: 'cat', label: 'CAT', hint: 'CAT key - no Paxx command yet', disabled: true },
-          { id: 'set', label: 'SET', hint: 'Menu SET - no Paxx command yet', disabled: true },
+          { id: 'cat', label: 'CAT', hint: 'CAT key (shows the CAT setting on the display)', command: { type: 'key.press', key: 'cat' }, needs: (c) => hasKey(c, 'cat') },
+          { id: 'set', label: 'SET', hint: 'Menu SET', command: { type: 'key.press', key: 'set' }, needs: (c) => hasKey(c, 'set') },
           { id: 'off', label: 'OFF', hint: 'Switch the amplifier off', command: { type: 'power.off' }, needs: (c) => c.powerOff },
           {
             id: 'operate',

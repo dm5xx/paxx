@@ -26,6 +26,9 @@ test('parseCommand accepts every generic command with its fields and drops unkno
   assert.deepEqual(parseCommand({ type: TYPES.ANTENNA_SET, antenna: 2 }), { ok: true, command: { type: 'antenna.set', antenna: 2 } });
   assert.deepEqual(parseCommand({ type: TYPES.INPUT_SET, input: 1 }), { ok: true, command: { type: 'input.set', input: 1 } });
   assert.deepEqual(parseCommand({ type: TYPES.POWERLEVEL_SET, level: 'HIGH' }), { ok: true, command: { type: 'powerlevel.set', level: 'HIGH' } });
+  assert.deepEqual(parseCommand({ type: TYPES.TUNER_STEP, part: 'l', direction: 'down' }), { ok: true, command: { type: 'tuner.step', part: 'l', direction: 'down' } });
+  assert.deepEqual(parseCommand({ type: TYPES.KEY_PRESS, key: 'display' }), { ok: true, command: { type: 'key.press', key: 'display' } });
+  assert.deepEqual(parseCommand({ type: TYPES.KEY_PRESS, key: 'set', junk: 1 }), { ok: true, command: { type: 'key.press', key: 'set' } });
   const bare = [TYPES.ANTENNA_NEXT, TYPES.INPUT_NEXT, TYPES.POWERLEVEL_NEXT, TYPES.TUNE_START, TYPES.POWER_OFF, TYPES.POWER_ON];
   for (const type of bare) {
     assert.deepEqual(parseCommand({ type, junk: true }), { ok: true, command: { type } });
@@ -44,4 +47,7 @@ test('parseCommand rejects bad input with a readable reason', () => {
   assert.match(parseCommand({ type: TYPES.ANTENNA_SET, antenna: 1.5 }).error, /1\.\.6/);
   assert.match(parseCommand({ type: TYPES.INPUT_SET, input: 3 }).error, /1\.\.2/);
   assert.match(parseCommand({ type: TYPES.POWERLEVEL_SET, level: 'MAX' }).error, /LOW, MID, HIGH/);
+  assert.match(parseCommand({ type: TYPES.TUNER_STEP, part: 'x', direction: 'up' }).error, /tuner\.step: part/);
+  assert.match(parseCommand({ type: TYPES.TUNER_STEP, part: 'l', direction: 'left' }).error, /direction/);
+  assert.match(parseCommand({ type: TYPES.KEY_PRESS, key: 'reset' }).error, /key\.press: key must be display, cat, left, right, set/);
 });

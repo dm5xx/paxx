@@ -6,6 +6,13 @@ const BAND_METRES = Object.freeze([160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4
 const POWER_LEVELS = Object.freeze(['LOW', 'MID', 'HIGH']);
 /** Direction of the relative step commands. */
 const DIRECTIONS = Object.freeze(['up', 'down']);
+/** Parts of a manual antenna tuner (L = coil, C = capacitor). */
+const TUNER_PARTS = Object.freeze(['l', 'c']);
+/**
+ * Panel / menu keys whose effect is only on the amplifier's own display (no field in the state):
+ * DISPLAY, CAT (shows the CAT setting), LEFT / RIGHT / SET (menu programming).
+ */
+const PANEL_KEYS = Object.freeze(['display', 'cat', 'left', 'right', 'set']);
 /** Highest antenna port number the generic model allows (SPE 2K-FA: 6). */
 const MAX_ANTENNAS = 6;
 /** Highest input port number the generic model allows (SPE: 2). */
@@ -23,6 +30,8 @@ const TYPES = Object.freeze({
   POWERLEVEL_SET: 'powerlevel.set',
   POWERLEVEL_NEXT: 'powerlevel.next',
   TUNE_START: 'tune.start',
+  TUNER_STEP: 'tuner.step',
+  KEY_PRESS: 'key.press',
   POWER_OFF: 'power.off',
   POWER_ON: 'power.on',
   BACKLIGHT_SET: 'backlight.set',
@@ -68,6 +77,13 @@ function parseCommand(raw) {
     case TYPES.POWERLEVEL_SET:
       if (!POWER_LEVELS.includes(raw.level)) return fail(`powerlevel.set: level must be ${POWER_LEVELS.join(', ')}`);
       return { ok: true, command: { type, level: raw.level } };
+    case TYPES.TUNER_STEP:
+      if (!TUNER_PARTS.includes(raw.part)) return fail(`tuner.step: part must be ${TUNER_PARTS.join(' or ')}`);
+      if (!DIRECTIONS.includes(raw.direction)) return fail('tuner.step: direction must be up or down');
+      return { ok: true, command: { type, part: raw.part, direction: raw.direction } };
+    case TYPES.KEY_PRESS:
+      if (!PANEL_KEYS.includes(raw.key)) return fail(`key.press: key must be ${PANEL_KEYS.join(', ')}`);
+      return { ok: true, command: { type, key: raw.key } };
     default:
       // antenna.next, input.next, powerlevel.next, tune.start, power.off, power.on carry no field
       return { ok: true, command: { type } };
@@ -75,5 +91,6 @@ function parseCommand(raw) {
 }
 
 module.exports = {
-  BAND_METRES, POWER_LEVELS, DIRECTIONS, MAX_ANTENNAS, MAX_INPUTS, TYPES, COMMAND_TYPES, parseCommand,
+  BAND_METRES, POWER_LEVELS, DIRECTIONS, TUNER_PARTS, PANEL_KEYS, MAX_ANTENNAS, MAX_INPUTS, TYPES,
+  COMMAND_TYPES, parseCommand,
 };

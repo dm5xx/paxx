@@ -11,17 +11,23 @@ bridging run at the same time.
 
 The panel is drawn from the amplifier that answered: an SPE Expert 2K-FA (or 1.3K-FA) gets the layout of the
 real front panel, any other amplifier gets the generic panel with the same controls. A key that the
-connected amplifier cannot do is greyed out - its tooltip says why ("not supported by this amplifier", or
-"no Paxx command yet" for keys the HTTP API does not offer so far, like the menu keys and the L/C tune keys).
+connected amplifier cannot do is greyed out - its tooltip says why ("not supported by this amplifier"; ON
+stays grey while no remote-on line is configured). All keys of the SPE protocol are bound: the manual tuner
+keys L/C (`tuner.step`) and the menu keys DISPLAY, CAT, LEFT, RIGHT and SET (`key.press`). Their effect is
+only on the amplifier's own display, so Paxx reports them as **accepted** (the key echo is the proof) - the
+status string has no field for them.
 
 **The display (middle).** Like the amplifier's LCD: brand and model on top, the mode in the middle
 (Standby, Operate or Transmit) and the status cells below - input, band, antenna, CAT, output power, SWR at
 the antenna and the PA temperature. A cell shows `-` when the amplifier does not report that value.
 
 **The left keys (Fully automatic).** INPUT and ANT step to the next input port and antenna port.
-BAND - and BAND + move one band down or up. TUNE starts the antenna tuner.
+BAND - and BAND + move one band down or up (the amplifier ignores them while its band follows the
+transceiver over CAT - Paxx then reports "unknown outcome - band did not change"). L -/L + and C -/C +
+adjust the tuner manually. TUNE starts the antenna tuner.
 
-**The right keys (Linear amplifier).** POWER steps through the power levels. ON switches the amplifier on
+**The right keys (Linear amplifier).** POWER steps through the power levels. DISPLAY, CAT, the menu arrows
+and SET press the amplifier's own keys (their effect is on its display). ON switches the amplifier on
 (a remote-on pulse on the control line, when configured) and OFF switches it off. OPERATE toggles between
 standby and operate; the key is green while the amplifier is in operate.
 

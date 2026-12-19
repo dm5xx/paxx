@@ -57,10 +57,10 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/core/model/
 
-- capabilities.js (60)
+- capabilities.js (66)
   decl: `supports`
   exports: `{ supports };`
-- commands.js (79)
+- commands.js (96)
   decl: `fail`, `parseCommand`
   exports: `{`
 - conditions.js (32)
@@ -74,7 +74,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/drivers/spe-expert/
 
-- SpeExpertDriver.js (502)
+- SpeExpertDriver.js (524)
   decl: `capabilitiesFor`, `SpeExpertDriver`
   exports: `{ SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER };`
 - SpeScanner.js (82)
@@ -123,8 +123,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - app.js (492)
   decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `applySnapshot`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`, `showView`, `loadSettings`, `renderAmpRow`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
 - index.html (112)
-- panel.js (194)
-  decl: `num`, `spePanel`
+- panel.js (209)
+  decl: `num`, `hasKey`, `spePanel`
 - style.css (225)
 
 ### tools/
@@ -154,11 +154,11 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `wiredPortClass`
 - bridge-router.test.js (86)
   decl: `makeAmp`
-- capabilities-state.test.js (62)
+- capabilities-state.test.js (67)
 - config.test.js (84)
 - early-reply.test.js (83)
   decl: `sleep`, `makeGate`
-- fake-driver.js (49)
+- fake-driver.js (51)
   decl: `FakeDriver`
   exports: `{ FakeDriver, SPE_2K_FA_CAPABILITIES };`
 - fake-serial-helper.js (63)
@@ -169,7 +169,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `start`
 - http-server.test.js (118)
   decl: `makePublic`, `startServer`, `rawGet`
-- model.test.js (47)
+- model.test.js (53)
 - parallel-sources.test.js (57)
 - pgxl-endpoint-outcomes.test.js (93)
   decl: `fakeRouterServer`
@@ -185,10 +185,10 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `fakeTransport`, `readLog`
 - serial-transport.test.js (162)
   decl: `FakeSerialPort`
-- spe-driver-faults.test.js (89)
+- spe-driver-faults.test.js (128)
 - spe-driver-power.test.js (77)
 - spe-driver-transport.test.js (110)
-- spe-driver.test.js (127)
+- spe-driver.test.js (129)
   decl: `waitFor`, `setup`
 - spe-frames.test.js (106)
   decl: `statusFrame`
@@ -233,6 +233,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - NO_RF_DBM = 30  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - NO_RF_RETURN_LOSS = -60  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - OK_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/bridge/EarlyReply.js)
+- PANEL_KEYS = Object.freeze(['display', 'cat', 'left', 'right', 'set'])  (src/core/model/commands.js)
 - PHASES = Object.freeze(Object.values(OUTCOME))  (src/core/model/outcomes.js)
 - POLL_INTERVAL_MS = 500  (src/drivers/spe-expert/SpeExpertDriver.js)
 - POWER_CYCLE = Object.freeze(['L', 'M', 'H'])  (src/drivers/spe-expert/SpeSimulator.js)
@@ -260,6 +261,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - SYNC_AMP_BYTES = Buffer.from([SYNC_AMP, SYNC_AMP, SYNC_AMP])  (src/drivers/spe-expert/frames.js)
 - SYNC_HOST = 0x55  (src/drivers/spe-expert/frames.js)
 - SYNC_HOST_BYTES = Buffer.from([SYNC_HOST, SYNC_HOST, SYNC_HOST])  (src/drivers/spe-expert/frames.js)
+- TUNER_PARTS = Object.freeze(['l', 'c'])  (src/core/model/commands.js)
 - TYPE_ACK = 0x01  (src/drivers/spe-expert/frames.js)
 - TYPE_DISPLAY = 0x6a  (src/drivers/spe-expert/frames.js)
 - TYPE_STATUS = 0x43  (src/drivers/spe-expert/frames.js)

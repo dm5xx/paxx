@@ -80,7 +80,10 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
 - `src/server`: HttpServer (API + static files from `public/`), Router, ApiRoutes with only `/api/v1/health`.
 - `src/core/model`: outcome phases (accepted/confirmed/unknown/failed/not-supported), generic command vocabulary
   (operate.set, band.set, band.step, antenna.set/next, input.set/next, powerlevel.set/next, tune.start,
-  power.off/on, backlight.set), capabilities check, generic state shape, neutral warning/alarm ids.
+  tuner.step {part: l|c, direction: up|down}, key.press {key: display|cat|left|right|set}, power.off/on,
+  backlight.set), capabilities check (incl. manualTune, panelKeys), generic state shape, neutral warning/alarm ids.
+  `key.press` and `tuner.step` cover the keys whose effect is only on the amplifier's own display; the SPE
+  driver answers them ACCEPTED on echo (`pressEcho`) - never CONFIRMED.
 - `src/core/amp/AmplifierService.js`: state + link + serialised command queue, NOT_SUPPORTED before the driver,
   driver exceptions -> FAILED.
 - `src/core/bridge/BridgeRouter.js`: amplifiers by id, default target, per-source bindings, send(), snapshots.

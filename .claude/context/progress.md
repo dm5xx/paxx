@@ -197,6 +197,16 @@
   simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
   panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher
   specificity than `.key.is-active` - the active look needs `.is-active:hover` too.
+- 2026-12-19: user: "bind all keys in the remote-control interface". The SPE protocol keys that had no
+  command are now bound: new generic commands `tuner.step {part: l|c, direction: up|down}` (TUNE_L/C_DOWN/UP
+  0x05..0x08), `key.press {key: display|cat|left|right|set}` (DISPLAY 0x0C, CAT 0x0E, LEFT 0x0F, RIGHT 0x10,
+  SET 0x11); capabilities `manualTune: true`, `panelKeys: [...]` (both models); driver `pressEcho(key,
+  reason)` answers ACCEPTED on echo (also used by backlight/powerOff now), UNKNOWN on missing echo; panel.js
+  binds all 9 previously disabled keys (only ON stays disabled without remoteOn); commandText for the new
+  types; tests: model, capabilities, driver (every key + echo order + no-echo), ui spec 7 tests. 132 node
+  tests green. Live the amp was off/unplugged at the end (no FTDI device, COM7 gone since 18:02), so the new
+  keys were only exercised in the simulator; SET and L/C were not pressed on the real amp (they change menu /
+  stored tuner values).
 - 2026-12-19: real 2K-FA on COM7 with a short cable (the 5 m cable was the culprit: descriptor/address
   failure, "device not functioning", COM7 code 10): connected, operate.set confirmed in 84-115 ms (standby <->
   operate), powerlevel.set confirmed, PGXL C1|status -> R1|0|state=IDLE bandA=30 ... vdd=30.7 vac=230

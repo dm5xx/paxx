@@ -10,6 +10,8 @@ const { TYPES } = require('./commands');
  * @property {number} inputs            number of input ports
  * @property {string[]} powerLevels     e.g. ['LOW', 'MID', 'HIGH']
  * @property {boolean} tune
+ * @property {boolean} manualTune    manual L / C tuner keys (tuner.step)
+ * @property {string[]} panelKeys    panel / menu keys the amplifier has (key.press, see PANEL_KEYS)
  * @property {boolean} powerOff
  * @property {boolean} powerOn
  * @property {boolean} backlight
@@ -46,6 +48,10 @@ function supports(capabilities, command) {
       return levels.length > 1;
     case TYPES.TUNE_START:
       return Boolean(capabilities.tune);
+    case TYPES.TUNER_STEP:
+      return Boolean(capabilities.manualTune);
+    case TYPES.KEY_PRESS:
+      return Array.isArray(capabilities.panelKeys) && capabilities.panelKeys.includes(command.key);
     case TYPES.POWER_OFF:
       return Boolean(capabilities.powerOff);
     case TYPES.POWER_ON:

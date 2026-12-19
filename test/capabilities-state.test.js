@@ -24,6 +24,9 @@ test('supports() follows the capability descriptor of a 2K-FA', () => {
   assert.equal(supports(caps, { type: TYPES.POWERLEVEL_SET, level: 'TURBO' }), false);
   assert.equal(supports(caps, { type: TYPES.POWERLEVEL_NEXT }), true);
   assert.equal(supports(caps, { type: TYPES.TUNE_START }), true);
+  assert.equal(supports(caps, { type: TYPES.TUNER_STEP, part: 'l', direction: 'up' }), true);
+  assert.equal(supports(caps, { type: TYPES.KEY_PRESS, key: 'display' }), true);
+  assert.equal(supports(caps, { type: TYPES.KEY_PRESS, key: 'reset' }), false);
   assert.equal(supports(caps, { type: TYPES.POWER_OFF }), true);
   assert.equal(supports(caps, { type: TYPES.POWER_ON }), false); // no ON command in the SPE protocol
   assert.equal(supports(caps, { type: TYPES.BACKLIGHT_SET }), true);
@@ -39,6 +42,8 @@ test('supports() tolerates missing or empty capabilities', () => {
   assert.equal(supports({ antennas: 1 }, { type: TYPES.ANTENNA_NEXT }), false);
   assert.equal(supports({ inputs: 1 }, { type: TYPES.INPUT_NEXT }), false);
   assert.equal(supports({ antennas: 1.5 }, { type: TYPES.ANTENNA_SET, antenna: 1 }), false);
+  assert.equal(supports({}, { type: TYPES.TUNER_STEP, part: 'c', direction: 'down' }), false);
+  assert.equal(supports({}, { type: TYPES.KEY_PRESS, key: 'cat' }), false);
 });
 
 test('emptyState is the all-unknown shape and copyState isolates nested values', () => {

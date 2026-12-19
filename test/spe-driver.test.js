@@ -57,6 +57,8 @@ test('configured capabilities: remoteOn enables power.on, the 1.3K-FA has 4 m an
   assert.ok(k13.bands.includes(4));
   assert.equal(k13.antennas, 4);
   assert.equal(k13.powerOn, false);
+  assert.equal(k13.manualTune, true);
+  assert.deepEqual([...k13.panelKeys], ['display', 'cat', 'left', 'right', 'set']);
   assert.throws(() => capabilitiesFor('1K-FA'), /unknown SPE Expert model: 1K-FA/);
   assert.throws(() => new SpeExpertDriver({}), /transport is required/);
 });

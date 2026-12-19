@@ -87,3 +87,42 @@ test('a stuck cycle key ends after one round of presses with UNKNOWN', async () 
     await driver.stop();
   }
 });
+
+test('every remaining front-panel key is bound: tuner L/C and DISPLAY/CAT/LEFT/RIGHT/SET', async () => {
+  const { sim, driver } = await setup();
+  try {
+    const plan = [
+      [{ type: TYPES.TUNER_STEP, part: 'l', direction: 'down' }, KEYS.TUNE_L_DOWN],
+      [{ type: TYPES.TUNER_STEP, part: 'l', direction: 'up' }, KEYS.TUNE_L_UP],
+      [{ type: TYPES.TUNER_STEP, part: 'c', direction: 'down' }, KEYS.TUNE_C_DOWN],
+      [{ type: TYPES.TUNER_STEP, part: 'c', direction: 'up' }, KEYS.TUNE_C_UP],
+      [{ type: TYPES.KEY_PRESS, key: 'display' }, KEYS.DISPLAY],
+      [{ type: TYPES.KEY_PRESS, key: 'cat' }, KEYS.CAT],
+      [{ type: TYPES.KEY_PRESS, key: 'left' }, KEYS.LEFT],
+      [{ type: TYPES.KEY_PRESS, key: 'right' }, KEYS.RIGHT],
+      [{ type: TYPES.KEY_PRESS, key: 'set' }, KEYS.SET],
+    ];
+    for (const [command] of plan) {
+      const res = await driver.execute(command);
+      assert.equal(res.phase, OUTCOME.ACCEPTED, JSON.stringify(command));
+      assert.ok(res.reason.length > 0);
+    }
+    assert.deepEqual(sim.keysReceived.filter((k) => k !== KEYS.STATUS), plan.map(([, key]) => key));
+  } finally {
+    await driver.stop();
+  }
+});
+
+test('a tuner or menu key without echo answers UNKNOWN instead of guessing', async () => {
+  const { driver } = await setup({ ignoreKeys: [KEYS.TUNE_C_UP, KEYS.DISPLAY] });
+  try {
+    const tuner = await driver.execute({ type: TYPES.TUNER_STEP, part: 'c', direction: 'up' });
+    assert.equal(tuner.phase, OUTCOME.UNKNOWN);
+    assert.match(tuner.reason, /no echo for TUNE_C_UP/);
+    const display = await driver.execute({ type: TYPES.KEY_PRESS, key: 'display' });
+    assert.equal(display.phase, OUTCOME.UNKNOWN);
+    assert.match(display.reason, /no echo for DISPLAY/);
+  } finally {
+    await driver.stop();
+  }
+});

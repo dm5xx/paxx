@@ -14,7 +14,8 @@ test('shows the SPE EXPERT 2K-FA panel and connects live', async ({ page }) => {
   await expect(page.locator('[data-cell="TEMP"] .lcd-cell-value')).toHaveText('33\u00b0C');
   await expect(page.locator('[data-key="operate"]')).toBeEnabled();
   await expect(page.locator('[data-key="on"]')).toBeDisabled(); // no remote-on line configured
-  await expect(page.locator('[data-key="display"]')).toBeDisabled(); // no Paxx command yet
+  await expect(page.locator('[data-key="display"]')).toBeEnabled(); // key.press bound
+  await expect(page.locator('[data-key="l-up"]')).toBeEnabled(); // tuner.step bound
   await expect(page.locator('[data-led="op"]')).not.toHaveClass(/is-on/);
   await expect(page.locator('#conditions')).toHaveText('No warnings, no alarms.');
 });
@@ -65,6 +66,27 @@ test('back in standby, TUNE is accepted and the command list keeps the history',
   await expect(row.locator('.chip')).toHaveText('accepted');
   // the list lives in the page, not on the server: this page load sent Operate + Tune
   await expect(page.locator('#activity .activity-row')).toHaveCount(2);
+});
+
+test('all front-panel keys are bound: tuner L/C and menu keys answer accepted', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#live')).toHaveText('live');
+  await page.click('[data-key="l-up"]');
+  let row = page.locator('#activity .activity-row').first();
+  await expect(row).toContainText('Tune L up');
+  await expect(row.locator('.chip')).toHaveText('accepted');
+  await page.click('[data-key="c-down"]');
+  row = page.locator('#activity .activity-row').first();
+  await expect(row).toContainText('Tune C down');
+  await expect(row.locator('.chip')).toHaveText('accepted');
+  await page.click('[data-key="display"]');
+  row = page.locator('#activity .activity-row').first();
+  await expect(row).toContainText('Display');
+  await expect(row.locator('.chip')).toHaveText('accepted');
+  await page.click('[data-key="cat"]');
+  row = page.locator('#activity .activity-row').first();
+  await expect(row).toContainText('CAT setting');
+  await expect(row.locator('.chip')).toHaveText('accepted');
 });
 
 test('the Settings tab shows the configuration form (read-only in the test run)', async ({ page }) => {

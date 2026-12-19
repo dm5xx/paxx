@@ -11,6 +11,8 @@ const SPE_2K_FA_CAPABILITIES = Object.freeze({
   inputs: 2,
   powerLevels: ['LOW', 'MID', 'HIGH'],
   tune: true,
+  manualTune: true,
+  panelKeys: ['display', 'cat', 'left', 'right', 'set'],
   powerOff: true,
   powerOn: false,
   backlight: true,

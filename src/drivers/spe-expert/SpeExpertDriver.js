@@ -19,15 +19,27 @@ const RECONNECT_MS = 2000; // delay before a reopened transport after the link d
 const STATUS_TRIES = 2; // status requests tried before a command gives up
 const MISS_RETRY_MS = 150; // quick second poll after an unanswered status request
 
+/** Panel / menu keys of the protocol (keys.js) by the neutral names of core/model/commands.js. */
+const PANEL_KEY_CODES = Object.freeze({
+  display: KEYS.DISPLAY, cat: KEYS.CAT, left: KEYS.LEFT, right: KEYS.RIGHT, set: KEYS.SET,
+});
+/** Manual tuner keys (L = coil, C = capacitor) by part and direction. */
+const TUNER_KEY_CODES = Object.freeze({
+  l: Object.freeze({ up: KEYS.TUNE_L_UP, down: KEYS.TUNE_L_DOWN }),
+  c: Object.freeze({ up: KEYS.TUNE_C_UP, down: KEYS.TUNE_C_DOWN }),
+});
+
 /** What the two models can do, from the Application Programmer's Guide p. 7-9. */
 const BASE_CAPABILITIES = Object.freeze({
   '2K-FA': Object.freeze({
     operate: true, bands: Object.freeze([160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6]), antennas: 6, inputs: 2,
     powerLevels: POWER_ORDER, tune: true, powerOff: true, backlight: true,
+    manualTune: true, panelKeys: Object.freeze(['display', 'cat', 'left', 'right', 'set']),
   }),
   '1.3K-FA': Object.freeze({
     operate: true, bands: Object.freeze([160, 80, 60, 40, 30, 20, 17, 15, 12, 10, 6, 4]), antennas: 4, inputs: 2,
     powerLevels: POWER_ORDER, tune: true, powerOff: true, backlight: true,
+    manualTune: true, panelKeys: Object.freeze(['display', 'cat', 'left', 'right', 'set']),
   }),
 });
 
@@ -347,6 +359,13 @@ class SpeExpertDriver extends EventEmitter {
         return this.cycleNext('powerLevel', KEYS.POWER_LEVEL, POWER_ORDER);
       case TYPES.TUNE_START:
         return this.startTune();
+      case TYPES.TUNER_STEP:
+        return this.pressEcho(
+          TUNER_KEY_CODES[command.part][command.direction],
+          `manual tuner ${command.part.toUpperCase()} ${command.direction} key echoed; the tuning values are on the amplifier display`,
+        );
+      case TYPES.KEY_PRESS:
+        return this.pressEcho(PANEL_KEY_CODES[command.key], `${command.key.toUpperCase()} key echoed; its effect is on the amplifier display`);
       case TYPES.BACKLIGHT_SET:
         return this.setBacklight(command.on);
       case TYPES.POWER_OFF:
@@ -458,22 +477,25 @@ class SpeExpertDriver extends EventEmitter {
     return result(OUTCOME.ACCEPTED, { reason: 'TUNE key echoed; the tuning state is on the amplifier display' });
   }
 
-  async setBacklight(on) {
+  /**
+   * Key whose result is not in the status string (backlight, switch off, manual tuner, menu keys): the
+   * echo (ACK) is all the protocol can prove, so the answer is ACCEPTED - never CONFIRMED.
+   */
+  async pressEcho(key, reason) {
     try {
-      await this.press(on ? KEYS.BACKLIGHT_ON : KEYS.BACKLIGHT_OFF);
+      await this.press(key);
     } catch (e) {
       return result(OUTCOME.UNKNOWN, { reason: e.message });
     }
-    return result(OUTCOME.ACCEPTED, { reason: 'backlight key echoed; the status string has no field for it' });
+    return result(OUTCOME.ACCEPTED, { reason });
+  }
+
+  async setBacklight(on) {
+    return this.pressEcho(on ? KEYS.BACKLIGHT_ON : KEYS.BACKLIGHT_OFF, 'backlight key echoed; the status string has no field for it');
   }
 
   async powerOff() {
-    try {
-      await this.press(KEYS.POWER_OFF);
-    } catch (e) {
-      return result(OUTCOME.UNKNOWN, { reason: e.message });
-    }
-    return result(OUTCOME.ACCEPTED, { reason: 'SWITCH OFF key echoed; the amplifier stops answering' });
+    return this.pressEcho(KEYS.POWER_OFF, 'SWITCH OFF key echoed; the amplifier stops answering');
   }
 
   /**
