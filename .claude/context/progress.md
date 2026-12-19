@@ -309,3 +309,6 @@ pm test 176/176 green (one flaky spe-driver timing failure in a parallel run, st
 
 - 2026-12-19: README rewritten as a full English manual (what Paxx can do, supported amplifiers, install, first start, app walkthrough per panel, Global settings, settings tab, config.json reference, HTTP API + commands, PGXL bridge, development/code map, troubleshooting, limits, license); both screenshots embedded. Repo checked via GitHub API: dm5xx/paxx is public (MIT, main).
 
+- 2026-12-19: 12 screenshots for README and docs/manual/index.md, all scripted by 
+pm run manual (manual project now 9 tests, web-tests/manual.spec.js): panel.png, panel-3-amplifiers.png, spe-panel.png, rfkit-panel.png, rfkit-panel-fault.png, settings-tab.png, settings-tab-combiner.png, activity.png, combiner-mode-on.png, global-settings.png, auto-operate-armed.png, conditions-fault.png. New demo server web-tests/serve-demo.js (ports 3104 clean, 3105 DEMO=fault,rf; own PGXL ports 19008-19010 / 19018-19020): sets the RF-KIT fault text and 60 W forward in standby on the first SPE for the fault and Auto-operate-armed pictures. README + manual embed the images; stale duplicate Meters section in docs/manual/index.md removed. Playwright total 23/23 green.
+

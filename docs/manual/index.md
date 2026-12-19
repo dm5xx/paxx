@@ -17,6 +17,8 @@ shows the model for a single amplifier, and "3 amplifiers" (with how many are co
 
 ### SPE Expert 1.3K-FA / 2K-FA
 
+![SPE Expert 2K-FA view box: head with model and COM port, front panel, meters](img/spe-panel.png)
+
 The panel is drawn from the amplifier that answered: an SPE Expert 2K-FA (or 1.3K-FA) gets the layout of the
 real front panel, any other amplifier gets the generic panel with the same controls. A key that the
 connected amplifier cannot do is greyed out - its tooltip says why ("not supported by this amplifier"; ON
@@ -48,6 +50,8 @@ activity list says "TUNE needs the amplifier in STANDBY".
 
 ### RF-KIT RF2K-S
 
+![RF-KIT RF2K-S view box: ANT 1-4, band, frequency, ATU state, controls](img/rfkit-panel.png)
+
 The RF-KIT is reached over its REST API (vendor document "RFKIT API 0.9.0", default HTTP port 8080, no
 login; the reading follows AetherSDR's RF-KIT applet). Its panel shows band, frequency, the active
 antenna, the ATU state, output power, SWR at the antenna and the temperature.
@@ -56,7 +60,9 @@ antenna, the ATU state, output power, SWR at the antenna and the temperature.
   cannot switch right now, and Paxx reports that as failed with the amplifier's words.
 - **OPERATE** toggles standby / operate (`operate.set`), verified by reading the mode back.
 - **RESET** clears the amplifier's error state (`error.reset`, two clicks). The amplifier's own error text
-  appears in Conditions and the key is highlighted while a fault stands.
+  appears in Conditions and the key is highlighted while a fault stands:
+
+  ![RF-KIT with a fault: RESET highlighted, TUNE greyed out](img/rfkit-panel-fault.png)
 - **TUNE** exists only on an amplifier whose REST server was modified (community change; not in the vendor
   document) to accept `PUT /tuner {"tuner_mode":"START"}`. Tick **modified REST server (TUNE)** in
   Settings if yours is one; a stock amplifier answers 405 and the activity says so. The key stays grey
@@ -79,24 +85,11 @@ The **Power level** tile has three buttons **LOW / MID / HIGH**: one click sets 
 (`powerlevel.set`), the current level is highlighted amber. A level the amplifier does not offer is
 greyed out (an RF-KIT has none). The POWER key of the panel steps through the levels one by one.
 
-## Meters
-
-Forward power, SWR at the antenna and behind the ATU, the PA temperatures (upper, lower, combiner),
-supply voltage and current, and the power level. Blue tiles are RF values, amber tiles are supply and
-temperature values.
-
-The **Power level** tile has three buttons **LOW / MID / HIGH**: one click sets that level directly
-(`powerlevel.set`), the current level is highlighted amber. A level the amplifier does not offer is
-greyed out. The POWER key of the panel steps through the levels one by one.
-
-With amplifiers in **Combined** mode the tile shows **one row per amplifier**: the power level is the one
-setting chosen per amplifier (`POST /api/v1/commands?amplifier=<id>`, e.g. `spe1`); every other command
-(operate, band, antenna, input, TUNE, keys) goes to both. The tile value shows the levels of both, e.g.
-`LOW / HIGH` when they differ.
-
 ## Global settings
 
 Below the boxes, the **Global settings** card holds the two switches that act on every amplifier.
+
+![Global settings: Auto operate and Combiner mode on](img/global-settings.png)
 
 ### Auto operate
 
@@ -113,6 +106,8 @@ first amplifier (the default target) reports:
 The switch lives in the running app (it is not written to `config.json`, so it starts off again after a
 restart). API: `PUT /api/v1/auto-operate` with `{"enabled": true}` or `false`; `/api/v1/state` reports
 `autoOperate: { enabled, armed }`.
+
+![Auto operate armed: 60 W forward in standby, waiting for the power to end](img/auto-operate-armed.png)
 
 ### Combiner mode
 
@@ -141,6 +136,8 @@ Save & apply keeps it as it is). API: `PUT /api/v1/combiner` with `{"enabled": t
 `/api/v1/state` reports `combiner: { enabled }`. Auto operate is different: it is a one-session helper and
 starts off again after a restart.
 
+![Combiner mode on: all three amplifiers in operate, both SPE on HIGH power level](img/combiner-mode-on.png)
+
 ## Conditions
 
 One line per amplifier: its name with port or host, then its warnings and alarms in plain words (for
@@ -148,10 +145,14 @@ example "Overheating", "SWR at the antenna"; an RF-KIT fault shows the amplifier
 nothing is wrong the line says "no warnings, no alarms". On the right: how many amplifiers and when the
 state was updated last. An offline amplifier's name is red.
 
+![Conditions: one line per amplifier; the RF-KIT reports High SWR](img/conditions-fault.png)
+
 ## Activity
 
 Every key you press appears here - prefixed with the amplifier it went to, e.g. `SPE 2K-FA (COM3) · Operate`
 - with its outcome:
+
+![Activity: confirmed, accepted (with the reason) and failed entries](img/activity.png)
 
 - **confirmed** - the amplifier reported the result back.
 - **accepted** - either the amplifier echoed the key and the status string has no field to prove the result
@@ -222,8 +223,29 @@ The **Settings** tab (next to Panel in the top bar) shows the configuration:
   away - the window does not need a restart. The two global switches (Auto operate, Combiner mode) stay as
   they are while saving.
 
+![Settings tab: three amplifiers (SPE serial, RF-KIT network, SPE serial) with their own PGXL ports](img/settings-tab.png)
+
+With Combiner mode on, the endpoints line names the single group endpoint:
+
+![Settings tab with Combiner mode on: one PGXL endpoint for the group](img/settings-tab-combiner.png)
+
 ## Screenshots
 
-The pictures are produced by a script, not by hand: `npm run manual` starts a fresh Paxx with the simulated
-SPE 2K-FA, switches it to operate and writes `docs/manual/img/panel.png`; a second server with three
-simulated amplifiers (two SPE, one RF-KIT) gives `docs/manual/img/panel-3-amplifiers.png`.
+All pictures are produced by a script, not by hand: `npm run manual` (Playwright, `web-tests/manual.spec.js`)
+starts a fresh Paxx with the simulated SPE 2K-FA, switches it to operate (`panel.png`), and runs the demo
+server `web-tests/serve-demo.js` with three simulated amplifiers (two SPE, one RF-KIT) for the rest:
+
+| File | Shows |
+|---|---|
+| `panel.png` | single simulated SPE 2K-FA, in operate |
+| `panel-3-amplifiers.png` | overview: two SPE 2K-FA and one RF-KIT RF2K-S |
+| `spe-panel.png` | SPE Expert view box close-up (head, front panel, meters) |
+| `rfkit-panel.png` | RF-KIT view box close-up |
+| `rfkit-panel-fault.png` | RF-KIT with a fault (from `DEMO=fault`): RESET highlighted, TUNE greyed out |
+| `settings-tab.png` | Settings tab with three amplifiers and their PGXL ports |
+| `settings-tab-combiner.png` | Settings tab with Combiner mode on (one group endpoint) |
+| `activity.png` | Activity with confirmed, accepted and failed entries |
+| `combiner-mode-on.png` | Combiner mode on: all amplifiers in operate, power level in step |
+| `global-settings.png` | Global settings card: Auto operate and Combiner mode both on |
+| `auto-operate-armed.png` | Auto operate armed by 60 W in standby (`DEMO=fault,rf`) |
+| `conditions-fault.png` | Conditions per amplifier, RF-KIT fault text (`DEMO=fault,rf`) |

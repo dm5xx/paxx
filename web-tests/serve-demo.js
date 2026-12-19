@@ -1,0 +1,69 @@
+'use strict';
+// Demo server for the manual screenshots (PORT, default 3104): three simulated amplifiers (two SPE Expert
+// 2K-FA and one RF-KIT RF2K-S) in config mode, each with its own PGXL port (DEMO_PGXL_BASE, default 19008).
+// DEMO=fault gives the RF-KIT an error text ("High SWR"); DEMO=rf lets the first SPE report 60 W forward
+// in standby (the Auto operate "armed" state). Both flags may be combined: DEMO=fault,rf.
+const { EventEmitter } = require('node:events');
+const { createApp } = require('../src/app/App');
+const { MemoryStore } = require('../src/adapters/JsonFileStore');
+const { SpeSimulator } = require('../src/drivers/spe-expert/SpeSimulator');
+const { RfkitSimulator } = require('../src/drivers/rfkit/RfkitSimulator');
+
+function wiredPortClass(sims) {
+  return class FakeSerialPort extends EventEmitter {
+    constructor(options) {
+      super();
+      this.sim = sims[options.path] || null;
+      if (this.sim) this.sim.on('data', (chunk) => this.emit('data', chunk));
+    }
+
+    open(cb) { cb(null); }
+
+    write(buffer, cb) {
+      if (this.sim) this.sim.write(buffer);
+      cb(null);
+    }
+
+    set(settings, cb) { cb(null); }
+
+    close(cb) { cb(null); }
+  };
+}
+
+const demo = (process.env.DEMO || '').split(',');
+const pgxlBase = Number(process.env.DEMO_PGXL_BASE || 19008);
+
+const sims = { COM3: new SpeSimulator(), COM4: new SpeSimulator() };
+const rfkit = new RfkitSimulator();
+if (demo.includes('fault')) rfkit.fault('High SWR');
+if (demo.includes('rf')) {
+  // the first amplifier sees RF while it is in standby: Auto operate arms once it is switched on in the UI
+  Object.assign(sims.COM3.amp, { watts: 60, swrAntenna: 1.3, volts: 48.2, amps: 12.4, tempUpper: 41 });
+  sims.COM3.amp.swrAtu = 1.2;
+}
+
+const store = new MemoryStore({
+  'config.json': {
+    schemaVersion: 2,
+    amplifiers: [
+      { id: 'spe1', name: 'SPE 2K-FA (COM3)', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: pgxlBase },
+      { id: 'rfkit1', name: 'RF-KIT (192.168.1.50)', kind: 'rfkit-rest', host: '192.168.1.50', httpPort: 8080, modifiedServer: false, pgxlPort: pgxlBase + 1 },
+      { id: 'spe2', name: 'SPE 2K-FA (COM4)', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: pgxlBase + 2 },
+    ],
+    combiner: false,
+    pgxl: { enabled: true, host: '127.0.0.1' },
+  },
+});
+
+const app = createApp({
+  log: () => {},
+  store,
+  serialPortClass: wiredPortClass(sims),
+  serialPortLister: async () => [],
+  rfkitClient: (amp) => (amp.id === 'rfkit1' ? rfkit.request : null),
+});
+
+app.start({ port: Number(process.env.PORT || 3104), host: '127.0.0.1' }).catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

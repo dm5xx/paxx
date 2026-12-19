@@ -142,6 +142,8 @@ The window has two tabs in the top bar: **Panel** (everything live) and **Settin
 **live** pill: green means the page is connected to Paxx's event stream and updates by itself; "offline"
 means the connection to Paxx is gone and the page reconnects on its own.
 
+Single simulated amplifier (the explicit demo run, `PAXX_AMPLIFIER=simulator`):
+
 ![Single amplifier: SPE EXPERT 2K-FA](docs/manual/img/panel.png)
 
 ### The view boxes
@@ -163,6 +165,8 @@ directly; the current level is highlighted amber; a level the amplifier does not
 POWER key of the panel steps through the levels one by one.
 
 ### SPE Expert panel
+
+![SPE Expert 2K-FA view box: head with model and COM port, front panel, meters](docs/manual/img/spe-panel.png)
 
 The layout follows the real front panel: left cluster *Fully automatic*, the LCD in the middle, right
 cluster *Linear amplifier*.
@@ -186,6 +190,8 @@ cluster *Linear amplifier*.
 
 ### RF-KIT RF2K-S panel
 
+![RF-KIT RF2K-S view box: ANT 1–4, band, frequency, ATU state, controls](docs/manual/img/rfkit-panel.png)
+
 The RF-KIT is driven over its REST API ("RFKIT API 0.9.0", HTTP port 8080, no login). Its panel shows
 BAND, FREQ, ANT, ATU (Active / Bypass), OUT, SWR and TEMP.
 
@@ -193,7 +199,9 @@ BAND, FREQ, ANT, ATU (Active / Bypass), OUT, SWR and TEMP.
   and Paxx reports that as failed with the amplifier's words.
 - **OPERATE** toggles standby / operate, verified by reading the mode back.
 - **RESET** clears the amplifier's error state (two clicks). While a fault stands, the amplifier's own
-  error text appears in *Conditions* and the key is highlighted.
+  error text appears in *Conditions* and the key is highlighted:
+
+  ![RF-KIT box with a fault: RESET highlighted, TUNE greyed out](docs/manual/img/rfkit-panel-fault.png)
 - **TUNE** exists only on an amplifier whose REST server was modified (a community change, not part of the
   vendor document) to accept a tune start. Tick **modified REST server (TUNE)** in the Settings row of that
   amplifier if yours is one; a stock amplifier answers 405 and the activity says so. Paxx never probes for
@@ -209,12 +217,16 @@ BAND, FREQ, ANT, ATU (Active / Bypass), OUT, SWR and TEMP.
 
 Below the boxes, the **Global settings** card holds the two switches that act on every amplifier.
 
+![Global settings card: Auto operate and Combiner mode both on](docs/manual/img/global-settings.png)
+
 **Auto operate** — a helper for "forgot to switch to operate": while it is on (green), Paxx watches the
 output power of the first amplifier.
 
 - RF appears while the amplifier is **not in operate** (standby — the exciter passes through): Paxx
   remembers that (the button turns orange, the line next to it says "waiting for the power to end"). It
   never switches while RF is present.
+
+  ![Auto operate armed: 60 W forward in standby, waiting for the power to end](docs/manual/img/auto-operate-armed.png)
 - The power stays away for two seconds (longer than an SSB speech pause): Paxx switches the amplifier to
   operate — with **Combiner mode** on, every amplifier together.
 - An amplifier that already operates is left alone; switching the helper off forgets a pending trigger.
@@ -235,6 +247,11 @@ single one the button is greyed out). While it is on (green):
 - The switch is **saved in `config.json`** the moment you click it — on again after a restart. *Save &
   apply* in the Settings tab keeps it as it is.
 
+Combiner mode on: one operate click switched all three amplifiers, the clicked power level HIGH reached
+both SPE amplifiers, and the activity shows every command with the amplifier it went to:
+
+![Combiner mode on: all three amplifiers in operate, both SPE on HIGH power level](docs/manual/img/combiner-mode-on.png)
+
 ### Conditions
 
 One line per amplifier: its name with port or host, then its warnings and alarms in plain words (for
@@ -242,10 +259,14 @@ example "Overheating", "SWR at the antenna"; an RF-KIT fault shows the amplifier
 nothing is wrong the line says "no warnings, no alarms". An offline amplifier's name is red. On the right:
 how many amplifiers and when the state was updated last.
 
+![Conditions: one line per amplifier; the RF-KIT reports High SWR](docs/manual/img/conditions-fault.png)
+
 ### Activity
 
 Every key you press appears here — prefixed with the amplifier it went to, e.g. `SPE 2K-FA (COM3) · Operate`
 — with the outcome:
+
+![Activity: confirmed, accepted (with the reason) and failed entries](docs/manual/img/activity.png)
 
 - **confirmed** — the amplifier reported the result back.
 - **accepted** — either the amplifier echoed the key and its status has no field to prove the result (TUNE,
@@ -283,6 +304,12 @@ demo it is read-only and says so):
 - **Save & apply** writes `config.json` and starts the amplifiers and the endpoints with the new setup right
   away — no restart. Problems are reported in plain words (for example "path is required", "pgxlPort 9009 is
   used twice"). The two global switches stay as they are.
+
+![Settings tab: three amplifiers (SPE serial, RF-KIT network, SPE serial) with their own PGXL ports](docs/manual/img/settings-tab.png)
+
+With Combiner mode on, the endpoints line names the single group endpoint:
+
+![Settings tab with Combiner mode on: one PGXL endpoint for the group](docs/manual/img/settings-tab-combiner.png)
 
 ## `config.json`
 
@@ -442,14 +469,15 @@ npm install
 npm test            # all node tests with the coverage gates and the code-index check
 npm run test:fast   # unit tests only
 npm run test:ui     # Playwright: single-amplifier, three-amplifier and screenshot projects
-npm run manual      # rebuild docs/manual/img/panel.png and panel-3-amplifiers.png
+npm run manual      # rebuild all screenshots in docs/manual/img/ (see the list below)
 npm run context     # regenerate .claude/context/code-index.md pick up new files / exports
 npm run dist        # electron-builder NSIS installer → dist/Paxx-Setup-<version>.exe (+ latest.yml)
 ```
 
-There is no CI — every check runs locally before a push. 176 node tests and 16 Playwright tests are green,
-with coverage gates per layer (core ≥ 90 % lines, drivers ≥ 90 %, endpoints ≥ 85 %, adapters / server / app
-≥ 80 %, every file ≥ 60 %) and a file that no test loads fails the gate.
+There is no CI — every check runs locally before a push. 176 node tests and 23 Playwright tests (single
+amplifier 9, three amplifiers 5, screenshots 9) are green, with coverage gates per layer (core ≥ 90 % lines,
+drivers ≥ 90 %, endpoints ≥ 85 %, adapters / server / app ≥ 80 %, every file ≥ 60 %) and a file that no
+test loads fails the gate.
 
 ### Code map
 
@@ -496,6 +524,27 @@ Diagnostic tools (for the station PC, no install needed):
 | `node tools/spe-replay.js spe-probe.log` | decode a probe log with the driver's own parser |
 | `tools/probe/pgxl-probe.cmd 120 9008 log` | listen on a PGXL port, pretend to be a PGXL, log what a client (OpsLog) sends |
 | `tools/probe/README.md` | how the probes were used |
+
+### Screenshots
+
+Every picture in this README and in `docs/manual/img/` is produced by `npm run manual` (Playwright,
+`web-tests/manual.spec.js`; the three-amplifier shots come from the demo server `web-tests/serve-demo.js`,
+which can add an RF-KIT fault and 60 W in standby for the fault and "armed" pictures):
+
+| File | Shows |
+|---|---|
+| `panel.png` | single simulated SPE 2K-FA, in operate |
+| `panel-3-amplifiers.png` | overview: two SPE 2K-FA and one RF-KIT RF2K-S |
+| `spe-panel.png` | SPE Expert view box close-up (head, front panel, meters) |
+| `rfkit-panel.png` | RF-KIT view box close-up |
+| `rfkit-panel-fault.png` | RF-KIT with a fault: RESET highlighted, TUNE greyed out |
+| `settings-tab.png` | Settings tab with three amplifiers and their PGXL ports |
+| `settings-tab-combiner.png` | Settings tab with Combiner mode on (one group endpoint) |
+| `activity.png` | Activity with confirmed, accepted and failed entries |
+| `combiner-mode-on.png` | Combiner mode on: all amplifiers in operate, power level in step |
+| `global-settings.png` | Global settings card: Auto operate and Combiner mode both on |
+| `auto-operate-armed.png` | Auto operate armed by 60 W in standby |
+| `conditions-fault.png` | Conditions per amplifier, RF-KIT fault text |
 
 More background: `docs/manual/index.md` (the user manual with screenshots), `docs/protocol/
 pgxl-client-expectations.md` (what PGXL clients expect), `.claude/context/architecture.md` (design and

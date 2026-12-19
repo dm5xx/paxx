@@ -3,7 +3,8 @@ const { defineConfig } = require('@playwright/test');
 
 // One worker: the UI tests share one server (and its simulated amplifier) and run in a fixed order;
 // the multi project has its own server with three amplifiers (two SPE, one RF-KIT); the manual project
-// uses its own fresh server for the screenshot.
+// uses its own fresh servers for the screenshots: the single simulated amplifier (3102) and the demo
+// server with three amplifiers, clean (3104) and with an RF-KIT fault and RF in standby (3105).
 module.exports = defineConfig({
   testDir: 'web-tests',
   workers: 1,
@@ -12,6 +13,8 @@ module.exports = defineConfig({
     { command: 'node web-tests/serve.js', env: { PORT: '3100' }, url: 'http://127.0.0.1:3100/api/v1/health', reuseExistingServer: false, timeout: 30000 },
     { command: 'node web-tests/serve.js', env: { PORT: '3102' }, url: 'http://127.0.0.1:3102/api/v1/health', reuseExistingServer: false, timeout: 30000 },
     { command: 'node web-tests/serve-multi.js', env: { PORT: '3103' }, url: 'http://127.0.0.1:3103/api/v1/health', reuseExistingServer: false, timeout: 30000 },
+    { command: 'node web-tests/serve-demo.js', env: { PORT: '3104' }, url: 'http://127.0.0.1:3104/api/v1/health', reuseExistingServer: false, timeout: 30000 },
+    { command: 'node web-tests/serve-demo.js', env: { PORT: '3105', DEMO: 'fault,rf', DEMO_PGXL_BASE: '19018' }, url: 'http://127.0.0.1:3105/api/v1/health', reuseExistingServer: false, timeout: 30000 },
   ],
   projects: [
     { name: 'ui', testMatch: /ui\.spec\.js/, use: { baseURL: 'http://127.0.0.1:3100', viewport: { width: 1280, height: 900 } } },
