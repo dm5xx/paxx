@@ -70,6 +70,13 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: user: even outside the bridge (direct operation / a future endpoint presenting Paxx as an
+  SPE Expert) the answer must come directly as a "fake ready" to be fast; the test is the PGXL -> SPE bridge
+  with OpsLog. Built: HTTP `POST /api/v1/commands` early reply - waits at most `runtime.earlyReplyMs`
+  (150 ms), then `{ phase: 'accepted', id }`, final outcome as SSE `command` event `{ id, phase, reason }`
+  (hub, eventsHandler listens; also sent on the fast path); UI activity chip matches by server id and
+  flips accepted -> confirmed/failed; test api.test (earlyReplyMs: 0) + id in responses. Rule for the future
+  SPE-facing endpoint recorded in architecture.md. 120 node tests + 6 UI tests green.
 - 2026-12-19: user: app must start on the station PC with nothing else to install -> config store + first-run
   auto scan + live settings + two-amplifier (combined) support built:
   ConfigStore (schemaVersion 1, normalize/migrate) + JsonFileStore/MemoryStore; SpeScanner (probePort,

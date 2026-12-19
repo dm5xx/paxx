@@ -96,7 +96,9 @@ test('POST /api/v1/commands drives the amplifier and answers the outcome', async
     await waitForState(base, (b) => b.link === 'connected');
     let res = await postCommand(base, { type: 'operate.set', operate: true });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { phase: OUTCOME.CONFIRMED });
+    const fast = await res.json();
+    assert.equal(fast.phase, OUTCOME.CONFIRMED);
+    assert.match(fast.id, /^c\d+$/);
     let body = await waitForState(base, (b) => b.state.mode === 'operate');
     assert.equal(body.state.mode, 'operate');
 
@@ -116,6 +118,25 @@ test('POST /api/v1/commands drives the amplifier and answers the outcome', async
     assert.equal(res.status, 200);
     assert.equal((await res.json()).phase, OUTCOME.FAILED);
   } finally {
+    await app.close();
+  }
+});
+
+test('a slow command answers accepted at once and the outcome follows as an SSE command event', async () => {
+  const { app, base } = await startApp({ earlyReplyMs: 0 });
+  const events = await openEvents(base);
+  try {
+    await waitForState(base, (b) => b.link === 'connected');
+    const res = await postCommand(base, { type: 'operate.set', operate: true });
+    assert.equal(res.status, 200);
+    const early = await res.json();
+    assert.equal(early.phase, OUTCOME.ACCEPTED);
+    assert.match(early.id, /^c\d+$/);
+    const event = await waitForEvent(events.events, (e) => e.event === 'command' && e.data.id === early.id);
+    assert.equal(event.data.phase, OUTCOME.CONFIRMED);
+    await waitForState(base, (b) => b.state.mode === 'operate');
+  } finally {
+    events.close();
     await app.close();
   }
 });
@@ -167,7 +188,9 @@ test('without an amplifier the state is empty and commands fail honestly', async
     });
     const cmd = await postCommand(base, { type: 'operate.set', operate: true });
     assert.equal(cmd.status, 200);
-    assert.deepEqual(await cmd.json(), { phase: OUTCOME.FAILED, reason: 'no amplifier configured' });
+    const noAmp = await cmd.json();
+    assert.equal(noAmp.phase, OUTCOME.FAILED);
+    assert.equal(noAmp.reason, 'no amplifier configured');
     assert.throws(() => createApp({ amplifier: 'martian' }), /unknown amplifier kind: martian/);
   } finally {
     await app.close();

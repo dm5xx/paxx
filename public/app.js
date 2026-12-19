@@ -59,6 +59,16 @@ function connect() {
   source.addEventListener('open', () => setLive(true));
   source.addEventListener('error', () => setLive(false));
   source.addEventListener('state', (event) => applySnapshot(JSON.parse(event.data)));
+  source.addEventListener('command', (event) => applyCommandEvent(JSON.parse(event.data)));
+}
+
+/** Late outcome of a command that was answered early with `accepted` (see the HTTP API). */
+function applyCommandEvent(data) {
+  const entry = activity.find((e) => e.serverId === data.id);
+  if (!entry) return;
+  entry.phase = data.phase;
+  entry.reason = data.reason || '';
+  renderActivity();
 }
 
 function applySnapshot(payload) {
@@ -252,6 +262,7 @@ async function send(command) {
       body: JSON.stringify(command),
     });
     const body = await res.json();
+    entry.serverId = body.id || '';
     entry.phase = body.phase || (res.ok ? 'unknown' : 'failed');
     entry.reason = body.reason || body.error || '';
   } catch (e) {

@@ -34,7 +34,7 @@ const RETRY_MS = 5000;
 function createApp({
   dataDir = null, publicDir = PUBLIC_DIR, log = () => {}, amplifier = null,
   serialPath = null, serialPortClass = null, pgxlPort = undefined, pgxlHost = undefined, pgxlEarlyReplyMs = 0,
-  serialPortLister = null, store = null, retryMs = RETRY_MS,
+  serialPortLister = null, store = null, retryMs = RETRY_MS, earlyReplyMs = 150,
 } = {}) {
   if (amplifier !== null && !AMPLIFIER_KINDS.includes(amplifier)) throw new Error(`unknown amplifier kind: ${amplifier}`);
   if (amplifier === 'serial' && !serialPath) throw new Error('amplifier "serial" needs a serial path (e.g. COM5)');
@@ -54,6 +54,7 @@ function createApp({
     configStore: null,
     editable: configMode,
     retryTimers: new Set(),
+    earlyReplyMs,
   };
 
   /** Serial ports of this computer (settings page). */

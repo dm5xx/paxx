@@ -49,8 +49,11 @@ updated last.
 Every key you press appears here with its outcome:
 
 - **confirmed** - the amplifier reported the result back.
-- **accepted** - the amplifier echoed the key; the status string has no field to prove the result (TUNE,
-  backlight, switch off).
+- **accepted** - either the amplifier echoed the key and the status string has no field to prove the result
+  (TUNE, backlight, switch off), or the answer came first as an early OK because the amplifier needs a moment
+  (key sequence + status read-back); the chip then flips to the real outcome a moment later. The HTTP API
+  does the same: `POST /api/v1/commands` answers `accepted` after 150 ms at the latest and sends the real
+  outcome as an SSE `command` event.
 - **unknown outcome** - the command was sent but no proof came back (lost echo or missing status). Check the
   amplifier; Paxx never repeats a key on its own.
 - **failed** - refused, with the reason (for example the standby rule of TUNE).

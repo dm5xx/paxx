@@ -106,9 +106,15 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
   context carries `{ req, res, url, query, body, json }`; SSE routes keep the response open.
 - `src/server/ApiRoutes.js`: `GET /api/v1/health`, `GET /api/v1/state` (router snapshot of the `http` source +
   capabilities, empty payload without an amplifier), `POST /api/v1/commands` (JSON body -> `router.send('http', ...)`
-  -> `{ phase, reason? }`, 400 invalid_json), `GET /api/v1/events` (SSE: initial `state` event, every router state
-  change, `: ping` heartbeat every 15 s, cleanup on request close). Source name is `http` (user decision:
-  parallel direct operation, no mode switch).
+  -> `{ phase, reason?, id }`, 400 invalid_json; **early reply** `runtime.earlyReplyMs` = 150 ms: a real SPE
+  needs a key sequence + status read-back, so if the outcome is not there within the deadline the answer is
+  `{ phase: 'accepted', id }` (a "fake ready", the same rule as the PGXL EarlyReplyGate, user decision
+  2026-12-19) and the final outcome follows as an SSE `command` event `{ id, phase, reason }`; a fast outcome
+  is answered directly with its final phase and the event is sent too), `GET /api/v1/events` (SSE: initial
+  `state` event, every router state change, `command` events from `runtime.hub`, `: ping` heartbeat every
+  15 s, cleanup on request close). Source name is `http` (user decision: parallel direct operation, no mode
+  switch). UI: activity chip shows `accepted` at once, `applyCommandEvent` matches the SSE event by server
+  id and flips the chip to the real phase.
 - `src/app/App.js`: `createApp({ dataDir, publicDir, log, amplifier: 'simulator' | 'serial' | 'none' })` builds
   router + `SpeSimulator` (or `SerialPortTransport` for 'serial', needs `serialPath`) + `SpeExpertDriver` +
   `AmplifierService` ('spe') + HttpServer; `start` starts the driver then the listener, `close` stops both.
@@ -180,6 +186,14 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
 - `public/`: topbar tabs Panel / Settings; Settings view (amp rows with name/port/model, Scan serial ports,
   + Add amplifier, Remove, Combined checkbox, PGXL enabled/port/host, Save & apply; read-only notice in
   explicit mode); device subtitle shows the amplifier name.
+
+## Rule for the future SPE-facing endpoint (user decision 2026-12-19)
+
+Paxx shall also be able to present itself as an SPE Expert (e.g. a virtual COM port for OpsLog's SPE
+backend) even when it is not the PGXL bridge. That path follows the same early-reply rule: answer the client
+directly with a fake ready (cached status / accepted key, `EarlyReplyGate`), do not make the client wait
+for the real amplifier's key sequence + read-back; report a late failure afterwards. The acceptance test,
+however, is the PGXL -> SPE bridge with OpsLog.
 
 ## Next
 

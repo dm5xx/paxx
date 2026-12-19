@@ -74,7 +74,9 @@ test('first start scans the serial ports, writes the config and combines two amp
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ type: 'operate.set', operate: true }),
     });
-    assert.deepEqual(await res.json(), { phase: 'confirmed' });
+    const outcome = await res.json();
+    assert.equal(outcome.phase, 'confirmed');
+    assert.match(outcome.id, /^c\d+$/);
     assert.equal(sims.COM3.amp.mode, 'O');
     assert.equal(sims.COM4.amp.mode, 'O');
   } finally {

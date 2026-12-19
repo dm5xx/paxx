@@ -31,7 +31,16 @@ function statePayload(runtime) {
   return { ...snap, capabilities: service ? service.capabilities : null, amplifiers };
 }
 
-/** PUT body (JSON text) -> validated generic command -> route through the bridge -> outcome. */
+/**
+ * POST body (JSON text) -> validated generic command -> route through the bridge -> outcome.
+ *
+ * Early reply (user decision 2026-12-19, the same idea as the PGXL endpoint's EarlyReplyGate): the SPE
+ * needs a key sequence and a status read-back (a few hundred ms), so the caller must not wait for it.
+ * If the outcome is not there within `runtime.earlyReplyMs` (150 ms default), the answer is
+ * `{ phase: 'accepted', id }` and the real outcome follows as an SSE `command` event
+ * `{ id, phase, reason }` on /api/v1/events. A fast outcome (simulator, already-in-that-state) is answered
+ * directly with its final phase (and the event is still sent).
+ */
 function commandHandler(runtime, body, json) {
   let command;
   try {
@@ -41,7 +50,27 @@ function commandHandler(runtime, body, json) {
   }
   const router = runtime.router;
   if (!router) return json(200, { phase: 'failed', reason: 'no amplifier configured' });
-  return router.send(SOURCE, command).then((outcome) => json(200, outcome));
+  const seq = (runtime.commandSeq = (runtime.commandSeq || 0) + 1);
+  const id = `c${seq}`;
+  const earlyMs = Number.isFinite(runtime.earlyReplyMs) ? runtime.earlyReplyMs : 150;
+  let replied = false;
+  const deadline = setTimeout(() => {
+    if (replied) return;
+    replied = true;
+    json(200, { phase: 'accepted', id });
+  }, earlyMs);
+  if (typeof deadline.unref === 'function') deadline.unref();
+  const finish = (outcome) => {
+    clearTimeout(deadline);
+    if (!replied) {
+      replied = true;
+      json(200, { ...outcome, id });
+    }
+    runtime.hub.emit('command', { id, phase: outcome.phase, reason: outcome.reason });
+  };
+  return router.send(SOURCE, command).then(finish, (e) => {
+    finish({ phase: 'failed', reason: e.message });
+  });
 }
 
 /**
@@ -58,12 +87,15 @@ function eventsHandler(runtime, { req, res }, heartbeatMs) {
     if (!res.writableEnded) res.write(text);
   };
   const sendState = () => write(`event: state\ndata: ${JSON.stringify(statePayload(runtime))}\n\n`);
+  const sendCommand = (data) => write(`event: command\ndata: ${JSON.stringify(data)}\n\n`);
   const heartbeat = setInterval(() => write(': ping\n\n'), heartbeatMs);
   if (typeof heartbeat.unref === 'function') heartbeat.unref();
   runtime.hub.on('state', sendState);
+  runtime.hub.on('command', sendCommand);
   req.on('close', () => {
     clearInterval(heartbeat);
     runtime.hub.off('state', sendState);
+    runtime.hub.off('command', sendCommand);
   });
   sendState();
 }
