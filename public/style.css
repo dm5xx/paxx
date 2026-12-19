@@ -1,0 +1,31 @@
+/* Paxx UI base styles (the front panel styling comes with the panel in phase 4). */
+[hidden] { display: none !important; }
+
+:root {
+  --bg: #10141a;
+  --fg: #e6edf3;
+  --muted: #8b98a5;
+  --accent: #3b82f6;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.shell {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+}
+
+h1 { margin: 0 0 .25rem; font-size: 2rem; letter-spacing: .04em; }
+.lead { margin: 0 0 1.5rem; color: var(--muted); }
+.note { line-height: 1.5; }
+
+a { color: var(--accent); }

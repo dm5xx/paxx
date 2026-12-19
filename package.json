@@ -1,0 +1,66 @@
+{
+  "name": "paxx",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Paxx: Electron app and bridge for amateur-radio linear amplifiers (SPE Expert 2K-FA control panel + HTTP API + PowerGenius XL emulation)",
+  "license": "MIT",
+  "main": "electron/main.js",
+  "productName": "Paxx",
+  "author": "DM5XX",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dm5xx/paxx.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "app": "electron .",
+    "pretest": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
+    "test": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter=lcov --test-reporter-destination=stdout --test-reporter-destination=coverage/lcov.info \"test/*.test.js\" && node tools/coverage-gate.js coverage/lcov.info && python tools/gen_context.py --check",
+    "test:fast": "node --test \"test/*.test.js\"",
+    "context": "python tools/gen_context.py",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.dm5xx.paxx",
+    "productName": "Paxx",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**",
+      "src/**",
+      "public/**",
+      "docs/manual/**",
+      "package.json",
+      "LICENSE"
+    ],
+    "win": {
+      "target": "nsis",
+      "verifyUpdateCodeSignature": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Paxx-Setup-${version}.${ext}",
+      "shortcutName": "Paxx",
+      "uninstallDisplayName": "Paxx ${version}",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "dm5xx",
+      "repo": "paxx"
+    }
+  }
+}

@@ -1,0 +1,47 @@
+# Progress (resume point after a session/account switch)
+
+## Approved plan (user decisions 2026-12-19)
+
+| Phase | Content | State |
+|---|---|---|
+| 0 | Knowledge: SPE Programmer's Guide + PGXL API doc in `~/knowledge` (`proto/spe-expert.md`, `proto/powergenius-xl.md`, commit 6d642c1, pushed). OpsLog capture: the user records a session on the other PC and provides the log | done except capture |
+| 1 | Repo scaffold: git, package.json, CLAUDE.md, context, stack node-tool, tests green, coverage gate, gen_context, `gh repo create dm5xx/paxx --public` | this phase |
+| 2 | Core: model, capabilities, generic commands, outcomes, AmplifierService, BridgeRouter, ports + tests | next |
+| 3 | SPE Expert driver: frame codec, status CSV parser, key table, key sequencer (absolute -> relative keys with read-back), link state machine, simulated SPE amplifier, remote-on (DTR/RTS, line/polarity to measure) | open |
+| 4 | Local server, HTTP API (/api/v1/state, /commands, SSE), config with schemaVersion + migrations, front-panel UI (English), Electron shell, Playwright tests, manual chapter + scripted screenshots | open |
+| 5 | PGXL LAN emulation: TCP 9008 (banner, C/R/S), command map, status formatter with units, reply policy table, OpsLog replay fixtures, node-red as second client | open |
+| 6 | PGXL USB emulation - scope not fixed yet: the user collects information / logs. No USB command channel is documented for the PGXL | open |
+| 7 | Extensibility proof: second driver (e.g. OM Power) + second endpoint | open |
+
+## User answers (2026-12-19)
+
+1. PGXL "per USB": unclear, the user will supply information/logs. Start with LAN (9008) only.
+2. Emulated PGXL is for clients over 9008 (no FlexRadio client registration planned now).
+3. No 2K-FA on this PC; the user has hardware elsewhere (logs/info can be provided).
+5. v1 scope: to be confirmed with the front-panel reference (photos/manual figure).
+7. Repo `C:\Users\gamer\Documents\PlatformIO\Projects\paxx`, GitHub dm5xx/paxx public, MIT, product name Paxx.
+9. OpsLog is not installed on this PC (other machine); the user provides a captured log.
+10. OpsLog = acceptance test; HTTP API / node-red also good (not installed; document what the capture shows).
+12. PGXL emulation in the LAN without AUTH; WAN login later.
+
+## Own choices (revert on request)
+
+- Node >= 22, Electron 45, electron-builder 26 + electron-updater 6 (same as superstationautomation2, see
+  `~/knowledge/platform/electron-app.md`).
+- No UI framework (plain HTML/CSS/JS served from `public/`).
+- SSE for live state (instead of WebSocket).
+- License MIT (allows reading MIT references: FtlC-ian/expert-amp-server, vu2cpl/macexpert-spe; GPL-3.0 repos
+  skurk/ExpertRemote, m0vse/SPEExpertControl are read only).
+- No CI; all checks locally before push.
+- `serialport` planned for phase 3 (Electron native module rebuild to be checked then).
+
+## Open questions for the user (from the plan)
+
+- Front-panel reference (photos of the 2K-FA front / manual figure) for the UI.
+- Remote-on line/polarity of the 2K-FA (DTR/RTS, level or pulse) - measure or SPE manual page.
+- v1 scope: operating level only, or SETUP menus too? LCD mirroring (0x6A RCU frames) in v1 or later?
+- HTTP API: localhost only or LAN with token?
+
+## Log
+
+- 2026-12-19: phase 0 (knowledge entries, commit 6d642c1), phase 1 scaffold.
