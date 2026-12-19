@@ -295,3 +295,12 @@
 - 2026-12-19: version 0.4.0; 
 pm test 174/174 green (coverage gates ok, code-index ok), Playwright 16/16 green (ui 9, multi 5, manual 2); installer built (dist/Paxx-Setup-0.4.0.exe, 123,154,736 bytes) and copied to E:\\paxx (with latest.yml) and %USERPROFILE%\\Downloads.
 
+- 2026-12-19: user question/decision after 0.4.0: Combiner mode shall be saved like the other settings (on
+  again after the next open), and with it on Paxx shall listen on only ONE PGXL port - answer: the port of
+  the FIRST amplifier row (9008 with 9008/9009), the other ports are closed while it is on. Implemented:
+  config v2 gained `combiner` (normalize default false; STEPS[1] sets combiner:false - the old `combined`
+  synced much more); `runtime.setCombiner` saves the config at once (config mode only, errors logged),
+  `start()`/`applyConfig()` read `combiner` back into `combinerWanted`; tests: config defaults/migration,
+  app-config (saved, on again after restart, group PGXL endpoint on the FIRST amplifier port with fixed
+  free ports 9008/9009-style, second port closed and back after switching off); manual/architecture updated.
+  Version 0.4.1.

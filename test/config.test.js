@@ -17,11 +17,13 @@ test('a missing config.json means first start; save writes the file and load ret
   const saved = store.save({
     schemaVersion: SCHEMA_VERSION,
     amplifiers: [{ id: 'spe1', name: 'SPE 1', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: 9008 }],
+    combiner: true,
     pgxl: { enabled: true, host: '127.0.0.1' },
   });
   assert.equal(saved.amplifiers.length, 1);
   assert.equal(saved.amplifiers[0].path, 'COM3');
   assert.equal(saved.amplifiers[0].pgxlPort, 9008);
+  assert.equal(saved.combiner, true); // the combiner switch is saved with the config
   const disk = JSON.parse(fs.readFileSync(path.join(dir, 'config.json'), 'utf8'));
   assert.equal(disk.schemaVersion, SCHEMA_VERSION);
   assert.deepEqual(new ConfigStore({ store: new JsonFileStore({ dir }) }).load(), saved);
@@ -44,7 +46,8 @@ test('normalizeConfig fills defaults for SPE and RF-KIT amplifiers and reports e
     modifiedServer: false, pgxlPort: FIRST_PGXL_PORT + 1,
   });
   assert.deepEqual(ok.config.pgxl, { enabled: true, host: '127.0.0.1' });
-  assert.equal('combined' in ok.config, false); // the combiner is a runtime switch now
+  assert.equal(ok.config.combiner, false); // the combiner switch defaults to off
+  assert.equal('combined' in ok.config, false); // the old always-synced mode is gone
   assert.equal('port' in ok.config.pgxl, false); // one PGXL port per amplifier now
   const bad = normalizeConfig({
     amplifiers: [
@@ -98,6 +101,7 @@ test('migrate refuses a newer schema, needs schemaVersion and turns a v1 config 
   assert.equal(v2.schemaVersion, 2);
   assert.deepEqual(v2.amplifiers.map((a) => a.pgxlPort), [9008, 9009]); // old port to the first, next ones after it
   assert.equal('combined' in v2, false);
+  assert.equal(v2.combiner, false); // the old combined mode does not carry over (it synced much more)
   assert.deepEqual(v2.pgxl, { enabled: true, host: '0.0.0.0' });
   // a stored v1 config loads migrated: old port 0 (any free port) becomes the first default port
   const loaded = new ConfigStore({ store: new MemoryStore({
@@ -111,6 +115,7 @@ test('migrate refuses a newer schema, needs schemaVersion and turns a v1 config 
   assert.equal(loaded.schemaVersion, 2);
   assert.equal(loaded.amplifiers[0].pgxlPort, FIRST_PGXL_PORT);
   assert.equal(loaded.pgxl.enabled, false);
+  assert.equal(loaded.combiner, false);
   const newer = new ConfigStore({ store: new MemoryStore({ 'config.json': { schemaVersion: 5 } }) });
   assert.throws(() => newer.load(), /newer than this software/);
   const broken = new ConfigStore({ store: new MemoryStore({

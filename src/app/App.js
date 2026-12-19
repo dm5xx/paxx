@@ -34,9 +34,9 @@ const GROUP_ID = 'combined';
  * Composition root. Normal start (Electron app, `npm start` without PAXX_AMPLIFIER): reads data/config.json;
  * on the very first start it scans the serial ports for SPE amplifiers, writes the config and builds the
  * amplifiers from it. Every amplifier gets its own PGXL endpoint on its `pgxlPort`; while combiner mode is
- * on (a runtime switch, like auto operate) one PGXL endpoint on the first amplifier's port serves the
- * combiner group and operate / power level act on all amplifiers. With `amplifier: 'simulator' | 'serial' |
- * 'rfkit-simulator' | 'none'` an explicit setup is built instead (tests, special runs).
+ * on (saved in `config.json` like the other settings) one PGXL endpoint on the first amplifier's port
+ * serves the combiner group and operate / power level act on all amplifiers. With `amplifier: 'simulator' |
+ * 'serial' | 'rfkit-simulator' | 'none'` an explicit setup is built instead (tests, special runs).
  * @param {object} [options]  rfkitClient: (amp) => request function, for RF-KIT amplifiers without a socket (tests)
  * @returns {{dataDir: string|null, router: object|null, runtime: object, start: Function, close: Function}}
  */
@@ -325,8 +325,16 @@ function createApp({
   };
   runtime.setCombiner = async (enabled) => {
     if (!runtime.combinerSync) return null;
-    combinerWanted = Boolean(enabled);
     const status = runtime.combinerSync.setEnabled(enabled);
+    combinerWanted = status.enabled;
+    // the switch is saved with the config (user decision 2026-12-19): on again after a restart
+    if (configMode && runtime.configStore && runtime.config) {
+      try {
+        runtime.config = runtime.configStore.save({ ...runtime.config, combiner: status.enabled });
+      } catch (e) {
+        log(`saving the combiner mode failed: ${e.message}`);
+      }
+    }
     await applyPgxl();
     runtime.hub.emit('state', null);
     return status;
@@ -339,6 +347,7 @@ function createApp({
     }
     const saved = runtime.configStore.save(raw);
     runtime.config = saved;
+    combinerWanted = Boolean(saved.combiner); // the saved config is the truth (the Settings form carries it)
     await startRuntime(configSpec(saved));
     runtime.hub.emit('state', null);
     return saved;
@@ -365,6 +374,7 @@ function createApp({
               id: `spe${i + 1}`, name: `SPE ${f.model} (${f.path})`, kind: 'spe-serial', path: f.path, model: f.model,
               pgxlPort: FIRST_PGXL_PORT + i,
             })),
+            combiner: false,
             pgxl: { enabled: true, host: '127.0.0.1' },
           };
           if (found.length > 0) {
@@ -378,6 +388,7 @@ function createApp({
           }
         }
         runtime.config = config;
+        combinerWanted = Boolean(config.combiner);
         await startRuntime(configSpec(config));
       } else {
         await startRuntime(explicitSpec());

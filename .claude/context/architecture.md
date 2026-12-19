@@ -212,9 +212,10 @@ the frames came in 2 Read chunks, complete until a device error).
 - `src/core/config/ConfigStore.js` (schemaVersion **2**, 2026-12-19): `{ amplifiers: [{id, name, kind,
   ...kind fields, pgxlPort}], pgxl: {enabled, host} }`; kinds `spe-serial` (`path`, `model`) and `rfkit-rest`
   (`host`, `httpPort` (8080), `modifiedServer`); `pgxlPort` per amplifier (0 = any free port, non-zero ports
-  must be unique); no `combined` (Combiner mode is a runtime switch) and no global `pgxl.port` (one PGXL port
-  per amplifier: 9008, 9009, ...). `STEPS[1]` migrates a v1 config (old `pgxl.port` to the first amplifier,
-  +1 each further one; port 0 -> 9008; `combined` dropped). `normalizeConfig` validates and reports all
+  must be unique); `combiner` (the Combiner mode switch, saved: on again after a restart, user decision
+  2026-12-19) and no global `pgxl.port` (one PGXL port per amplifier: 9008, 9009, ...). `STEPS[1]` migrates
+  a v1 config (old `pgxl.port` to the first amplifier, +1 each further one; port 0 -> 9008; `combined`
+  dropped, `combiner: false` - the old mode synced far more than the new switch). `normalizeConfig` validates and reports all
   issues; `migrate` refuses newer schemas; ConfigStore load/save via IStore. `src/adapters/JsonFileStore.js`
   = atomic JSON file store + MemoryStore for tests.
 - `src/drivers/spe-expert/SpeScanner.js`: `probeTransport` (opens 115200 8N1 DTR/RTS low, sends STATUS key,
@@ -235,7 +236,9 @@ the frames came in 2 Read chunks, complete until a device error).
   sets the others to the level it reports (or the next level of its capability list when the state has not
   arrived yet); everything else (band, antenna, input, tune, keys) is not synced. Outcomes: CONFIRMED if all
   confirmed, ACCEPTED if only accepted, else the first non-success with reasons labelled by amplifier id.
-  Runtime only (off after restart, preserved across `applyConfig` like auto operate).
+  Saved in `config.json` (`combiner`): `runtime.setCombiner` writes the config at once, `start()` and
+  `applyConfig()` read it back into `combinerWanted` (the Settings form carries the switch); in explicit
+  runs nothing is saved. Auto operate stays runtime-only.
 - `src/app/App.js`: normal start (`amplifier` option absent) loads `dataDir/config.json`; if none: scans the
   serial ports, writes the config (found amps with `pgxlPort` 9008 + i; `pgxl: {enabled: true, host}`) - when
   nothing is found (amp off, cable out) **no config is written** (`normalizeConfig(initial).config` only), so

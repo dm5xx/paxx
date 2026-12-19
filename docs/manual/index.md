@@ -128,12 +128,18 @@ with a single one). While it is on (green):
 Amplifiers that cannot take a command are skipped, not counted as failures: a mixed rig with an RF-KIT has
 operate in step on all, while a power level click sets the SPE amplifiers only.
 
-The PowerGenius XL side follows the same switch: with combiner mode on there is **one** PGXL endpoint (on
-the first amplifier's port) for the whole group - its status adds output power and current up, shows the
-hottest temperature and `operate=1|0` switches every amplifier; with it off every amplifier has its **own**
-PGXL endpoint on its own port. The switch lives in the running app (not in `config.json`, so it starts off
-again after a restart; saving the Settings while it is on keeps it on). API: `PUT /api/v1/combiner` with
-`{"enabled": true}` or `false`; `/api/v1/state` reports `combiner: { enabled }`.
+The PowerGenius XL side follows the same switch: with combiner mode on there is **one** PGXL endpoint for
+the whole group - on the **first amplifier's port** (with 9008 in the first row and 9009 in the second,
+9008 serves the group and 9009 is closed until combiner mode is switched off again) - its status adds
+output power and current up, shows the hottest temperature and `operate=1|0` switches every amplifier;
+with it off every amplifier has its **own** PGXL endpoint on its own port. The line "PGXL endpoints" in
+the Settings tab names the target: `127.0.0.1:9008 (combiner)` while combiner mode is on.
+
+The switch is **saved in `config.json`** like the amplifier and PGXL settings: the button writes the
+config at once, so combiner mode is on again after a restart (the Settings form carries the switch, so
+Save & apply keeps it as it is). API: `PUT /api/v1/combiner` with `{"enabled": true}` or `false`;
+`/api/v1/state` reports `combiner: { enabled }`. Auto operate is different: it is a one-session helper and
+starts off again after a restart.
 
 ## Conditions
 

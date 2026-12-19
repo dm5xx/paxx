@@ -46,6 +46,18 @@ const TWO_AMPS = {
   pgxl: { enabled: true, host: '127.0.0.1' },
 };
 
+/** A currently free TCP port on 127.0.0.1 (for fixed PGXL ports in a test). */
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = require('node:net').createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
 function post(base, command, amplifierId = null) {
   const url = amplifierId ? `${base}/api/v1/commands?amplifier=${amplifierId}` : `${base}/api/v1/commands`;
   return fetch(url, {
@@ -81,7 +93,8 @@ test('first start scans the serial ports, writes the config (one PGXL port each)
     assert.equal(saved.amplifiers[0].model, '2K-FA');
     assert.deepEqual(saved.amplifiers.map((a) => a.pgxlPort), [9008, 9009]); // one PGXL port per amplifier
     assert.deepEqual(saved.pgxl, { enabled: true, host: '127.0.0.1' });
-    assert.equal('combined' in saved, false); // the combiner is a runtime switch (Combiner mode)
+    assert.equal(saved.combiner, false); // the combiner switch starts off
+    assert.equal('combined' in saved, false); // the old always-synced mode is gone
     // the listeners themselves only when 9008 / 9009 were free (a running Paxx may hold them)
     if (info.pgxlEndpoints.length === 2) {
       assert.deepEqual(info.pgxlEndpoints.map((e) => [e.port, e.target]), [[9008, 'spe1'], [9009, 'spe2']]);
@@ -112,6 +125,7 @@ test('first start scans the serial ports, writes the config (one PGXL port each)
 
     // Combiner mode: operate/standby and power level act on every amplifier (the clicked level wins)
     assert.deepEqual(await (await putCombiner(info.url, true)).json(), { combiner: { enabled: true } });
+    assert.equal(store.read('config.json').combiner, true); // the switch is saved with the config
     const on = await waitState(info.url, (b) => b.combiner.enabled === true);
     assert.deepEqual(on.combiner, { enabled: true });
     assert.equal((await post(info.url, { type: 'operate.set', operate: false })).phase, 'confirmed');
@@ -136,9 +150,82 @@ test('first start scans the serial ports, writes the config (one PGXL port each)
 
     // Combiner mode off again: back to per-amplifier operation
     assert.deepEqual(await (await putCombiner(info.url, false)).json(), { combiner: { enabled: false } });
+    assert.equal(store.read('config.json').combiner, false);
     assert.equal((await post(info.url, { type: 'operate.set', operate: false }, 'spe2')).phase, 'confirmed');
     assert.equal(sims.COM3.amp.mode, 'O');
     assert.equal(sims.COM4.amp.mode, 'S');
+  } finally {
+    await app.close();
+  }
+});
+
+test('combiner mode is saved: it is on again after a restart and one PGXL port serves the group', async () => {
+  const sims = { COM3: new SpeSimulator(), COM4: new SpeSimulator() };
+  const store = new MemoryStore({ 'config.json': TWO_AMPS });
+  const make = () => createApp({
+    log: () => {},
+    store,
+    serialPortClass: wiredPortClass(sims),
+    serialPortLister: async () => [],
+    retryMs: 50,
+  });
+  let app = make();
+  let info = await app.start({ port: 0 });
+  try {
+    await waitState(info.url, (b) => b.link === 'connected' && b.amplifiers.length === 2);
+    assert.equal((await putCombiner(info.url, true)).status, 200);
+    assert.equal(store.read('config.json').combiner, true);
+  } finally {
+    await app.close();
+  }
+  app = make();
+  info = await app.start({ port: 0 });
+  try {
+    // on again after the restart, without touching the switch
+    const state = await waitState(info.url, (b) => b.link === 'connected' && b.amplifiers.length === 2);
+    assert.equal(state.combiner.enabled, true);
+    // and the PGXL side follows: one endpoint for the group, bound to the first amplifier's port entry
+    const cfg = await (await fetch(`${info.url}/api/v1/config`)).json();
+    assert.deepEqual(cfg.pgxl.map((e) => e.target), ['combined']);
+    // operate is in step right away, a second switch-off is saved as well
+    assert.equal((await post(info.url, { type: 'operate.set', operate: true }, 'spe2')).phase, 'confirmed');
+    assert.equal(sims.COM3.amp.mode, 'O');
+    assert.equal(sims.COM4.amp.mode, 'O');
+    await putCombiner(info.url, false);
+    assert.equal(store.read('config.json').combiner, false);
+  } finally {
+    await app.close();
+  }
+});
+
+test('the group PGXL endpoint listens on the FIRST amplifier port; the others are closed while combiner mode is on', async () => {
+  const sims = { COM3: new SpeSimulator(), COM4: new SpeSimulator() };
+  const firstPort = await freePort();
+  const secondPort = await freePort();
+  const config = {
+    schemaVersion: 2,
+    amplifiers: [
+      { id: 'spe1', name: 'One', kind: 'spe-serial', path: 'COM3', model: '2K-FA', pgxlPort: firstPort },
+      { id: 'spe2', name: 'Two', kind: 'spe-serial', path: 'COM4', model: '2K-FA', pgxlPort: secondPort },
+    ],
+    combiner: false,
+    pgxl: { enabled: true, host: '127.0.0.1' },
+  };
+  const store = new MemoryStore({ 'config.json': config });
+  const app = createApp({
+    log: () => {}, store, serialPortClass: wiredPortClass(sims), serialPortLister: async () => [], retryMs: 50,
+  });
+  const info = await app.start({ port: 0 });
+  try {
+    await waitState(info.url, (b) => b.link === 'connected' && b.amplifiers.length === 2);
+    const before = (await (await fetch(`${info.url}/api/v1/config`)).json()).pgxl;
+    assert.deepEqual(before.map((e) => [e.target, e.port]), [['spe1', firstPort], ['spe2', secondPort]]);
+    await putCombiner(info.url, true);
+    const during = (await (await fetch(`${info.url}/api/v1/config`)).json()).pgxl;
+    assert.deepEqual(during.map((e) => [e.target, e.port]), [['combined', firstPort]]); // the second port is closed
+    await putCombiner(info.url, false);
+    const after = (await (await fetch(`${info.url}/api/v1/config`)).json()).pgxl;
+    assert.deepEqual(after.map((e) => [e.target, e.port]), [['spe1', firstPort], ['spe2', secondPort]]);
   } finally {
     await app.close();
   }
@@ -201,7 +288,10 @@ test('GET/PUT /api/v1/config changes the setup live; scan, invalid configs and p
     await waitState(info.url, (b) => b.combiner.enabled === true);
 
     // add a third amplifier (COM5) and rename the second one; the PGXL endpoints follow the new list
-    const next = JSON.parse(JSON.stringify(cfg.config));
+    // (the Settings form carries the saved combiner switch, so fetch the config after turning it on)
+    const fresh = await (await fetch(`${info.url}/api/v1/config`)).json();
+    assert.equal(fresh.config.combiner, true);
+    const next = JSON.parse(JSON.stringify(fresh.config));
     next.amplifiers[1].name = 'Two (renamed)';
     next.amplifiers.push({ id: 'spe3', name: 'Three', kind: 'spe-serial', path: 'COM5', model: '2K-FA', pgxlPort: 0 });
     const put = await fetch(`${info.url}/api/v1/config`, {

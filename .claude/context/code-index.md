@@ -25,7 +25,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/app/
 
-- App.js (399)
+- App.js (410)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -63,7 +63,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/core/config/
 
-- ConfigStore.js (177)
+- ConfigStore.js (182)
   decl: `emptyConfig`, `migrate`, `normalizeAmplifier`, `normalizeConfig`, `ConfigStore`
   exports: `{`
 
@@ -174,8 +174,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `makeService`
 - api.test.js (271)
   decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
-- app-config.test.js (368)
-  decl: `wiredPortClass`, `post`, `putCombiner`
+- app-config.test.js (458)
+  decl: `wiredPortClass`, `freePort`, `post`, `putCombiner`
 - auto-operate.test.js (95)
   decl: `sleep`, `makeRig`, `state`
 - bridge-router.test.js (104)
@@ -183,7 +183,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - capabilities-state.test.js (67)
 - combiner-sync.test.js (189)
   decl: `makeRig`, `types`
-- config.test.js (135)
+- config.test.js (140)
 - early-reply.test.js (83)
   decl: `sleep`, `makeGate`
 - fake-driver.js (51)

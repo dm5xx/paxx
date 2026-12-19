@@ -17,15 +17,17 @@ function emptyConfig() {
   return {
     schemaVersion: SCHEMA_VERSION,
     amplifiers: [],
+    combiner: false,
     pgxl: { enabled: true, host: '127.0.0.1' },
   };
 }
 
 /**
  * Migrations: STEPS[n] turns schema n into n+1. Add a step for every schema change.
- * v1 -> v2 (2026-12-19): the combiner became a runtime switch (Combiner mode, no `combined` in the
- * config); the single global PGXL port became one PGXL port per amplifier (`pgxlPort`, old port to the
- * first amplifier, next ports after it); amplifiers gained the `rfkit-rest` kind.
+ * v1 -> v2 (2026-12-19): the combiner switch changed its meaning (`combined` synced every command; the
+ * `combiner` switch keeps operate/standby and the power level in step and is saved in the config, default
+ * off after the upgrade); the single global PGXL port became one PGXL port per amplifier (`pgxlPort`, old
+ * port to the first amplifier, next ports after it); amplifiers gained the `rfkit-rest` kind.
  */
 const STEPS = Object.freeze({
   1: (cfg) => {
@@ -37,6 +39,7 @@ const STEPS = Object.freeze({
     return {
       schemaVersion: 2,
       amplifiers,
+      combiner: false,
       pgxl: { enabled: pgxl.enabled !== false, host: pgxl.host === undefined ? '127.0.0.1' : pgxl.host },
     };
   },
@@ -130,6 +133,8 @@ function normalizeConfig(raw) {
     config: {
       schemaVersion: SCHEMA_VERSION,
       amplifiers,
+      // Combiner mode is saved with the config (user decision 2026-12-19): on again after a restart
+      combiner: Boolean(raw.combiner),
       pgxl: { enabled, host },
     },
   };
