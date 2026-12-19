@@ -70,6 +70,12 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: user: the SPE Expert also hangs on the PC via USB (no COM port was visible when checked:
+  `SerialPort.list()` = [] and no PnP ports). Built the serial path anyway: serialport 13, SerialPortTransport
+  (8N1 115200, DTR/RTS low on open, setLine for remote-on), App kind 'serial' + serialPath/serialPortClass,
+  env PAXX_AMPLIFIER/PAXX_SERIAL_PORT, tools/spe-probe.js (read-only status probe). Tests: fake SerialPort
+  incl. driver over the transport to the simulator + App serial wiring. remoteOn stays unconfigured
+  (line/polarity of the 2K-FA still not measured -> ON key disabled).
 - 2026-12-19: phase 4 part 1: HttpServer body + SSE plumbing, ApiRoutes state/commands/events, App wiring with the
   simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
   panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher

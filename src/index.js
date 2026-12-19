@@ -2,12 +2,16 @@
 
 // Standalone entry (Docker, a terminal, tests by hand): `node src/index.js`.
 // The Electron shell (electron/main.js) starts the same app inside the main process.
+// Environment: PAXX_PORT, PAXX_HOST, PAXX_DATA_DIR, PAXX_AMPLIFIER (simulator | serial | none),
+// PAXX_SERIAL_PORT (e.g. COM5 for PAXX_AMPLIFIER=serial).
 const { createApp } = require('./app/App');
 const pkg = require('../package.json');
 
 async function main() {
   const app = createApp({
     dataDir: process.env.PAXX_DATA_DIR || null,
+    amplifier: process.env.PAXX_AMPLIFIER || 'simulator',
+    serialPath: process.env.PAXX_SERIAL_PORT || null,
     log: (msg) => console.log(msg),
   });
   const info = await app.start({

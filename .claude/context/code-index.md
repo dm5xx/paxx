@@ -5,12 +5,18 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/
 
-- index.js (26)
+- index.js (30)
   decl: `main`
+
+### src/adapters/
+
+- SerialPortTransport.js (89)
+  decl: `SerialPortTransport`
+  exports: `{ SerialPortTransport };`
 
 ### src/app/
 
-- App.js (49)
+- App.js (60)
   decl: `createApp`
   exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
@@ -101,6 +107,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   exports: `{ parseLcov, evaluate, sourcesOf, GATES, FILE_FLOOR };`
 - gen_context.py (102)
   def: `read_lines`, `scan_js`, `scan_constants`, `main`
+- spe-probe.js (31)
+  decl: `main`
 
 ### test/
 
@@ -122,6 +130,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `makePublic`, `startServer`, `rawGet`
 - model.test.js (47)
 - parallel-sources.test.js (57)
+- serial-transport.test.js (162)
+  decl: `FakeSerialPort`
 - spe-driver-faults.test.js (89)
 - spe-driver-power.test.js (77)
 - spe-driver-transport.test.js (68)
@@ -137,7 +147,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 ### Constants
 
 - ALARM_IDS = Object.freeze(Object.values(ALARMS))  (src/core/model/conditions.js)
-- AMPLIFIER_KINDS = Object.freeze(['simulator', 'none'])  (src/app/App.js)
+- AMPLIFIER_KINDS = Object.freeze(['simulator', 'serial', 'none'])  (src/app/App.js)
 - API_VERSION = 1  (src/server/ApiRoutes.js)
 - ATU_BY_CHAR = Object.freeze({ a: 'on', b: 'bypass', t: 'tunable' })  (src/drivers/spe-expert/status.js)
 - BAND_CODES = Object.freeze(Object.fromEntries(Object.entries(SPE_BAND_METRES).map(([code, ...  (src/drivers/spe-expert/status.js)

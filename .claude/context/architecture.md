@@ -105,9 +105,17 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
   -> `{ phase, reason? }`, 400 invalid_json), `GET /api/v1/events` (SSE: initial `state` event, every router state
   change, `: ping` heartbeat every 15 s, cleanup on request close). Source name is `http` (user decision:
   parallel direct operation, no mode switch).
-- `src/app/App.js`: `createApp({ dataDir, publicDir, log, amplifier: 'simulator' | 'none' })` builds router +
-  `SpeSimulator`/`SpeExpertDriver`/`AmplifierService` ('spe') + HttpServer; `start` starts the driver then the
-  listener, `close` stops both. Unknown amplifier kind throws.
+- `src/app/App.js`: `createApp({ dataDir, publicDir, log, amplifier: 'simulator' | 'serial' | 'none' })` builds
+  router + `SpeSimulator` (or `SerialPortTransport` for 'serial', needs `serialPath`) + `SpeExpertDriver` +
+  `AmplifierService` ('spe') + HttpServer; `start` starts the driver then the listener, `close` stops both.
+  Unknown amplifier kind or a missing serial path throws. `serialPortClass` is a test hook.
+- `src/adapters/SerialPortTransport.js`: the transport port over a serial port (serialport 13, N-API, 8N1,
+  115200 default; path from `PAXX_SERIAL_PORT`). DTR/RTS are the SPE remote-on lines, so `open()` puts both
+  LOW and leaves them (no pulse when opening); `setLine()` exists for an explicit `power.on` (not configured
+  yet: `remoteOn` stays null, so capability powerOn is false and the ON key is disabled).
+- `src/index.js`: env `PAXX_AMPLIFIER` (simulator | serial | none) and `PAXX_SERIAL_PORT`.
+- `tools/spe-probe.js <COMx> [seconds]`: read-only probe of a real amplifier - opens the port with DTR/RTS
+  low, polls only the STATUS key (0x90) and prints the decoded state; changes nothing.
 - `src/core/amp/AmplifierService.js`: an unchanged state only moves `updatedAt`, no `state` event (keeps the SSE
   quiet during the 2/s poll).
 - `public/`: `panel.js` (panel abstraction: PANEL_SPECS for 2K-FA, 1.3K-FA and `generic`; keys bound to generic

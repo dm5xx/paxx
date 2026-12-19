@@ -4,6 +4,8 @@
 |---|---|---|
 | Install deps | `npm install` | needs network; Electron binary is downloaded on first `npx electron` / `npm run app` |
 | Run server | `npm start` | standalone, prints the URL (port 0 = free port; `PAXX_PORT`, `PAXX_HOST`, `PAXX_DATA_DIR`) |
+| Run with the real SPE | `PAXX_AMPLIFIER=serial PAXX_SERIAL_PORT=COM5 npm start` | also `PAXX_AMPLIFIER=none`; start fails when the port cannot be opened |
+| Probe the real SPE (read only) | `node tools/spe-probe.js COM5 5` | opens with DTR/RTS low, only sends the STATUS key (0x90), prints the decoded state |
 | Run app | `npm run app` | Electron; data in `%APPDATA%/Paxx` |
 | Unit tests | `npm test` | node --test + coverage gate + code-index check |
 | Fast tests | `npm run test:fast` | no coverage, no index check |
@@ -17,3 +19,8 @@
 - `gh ... 2>&1 | Select-Object` in PowerShell marks stderr output as an error; check `git status -sb` instead.
 - Coverage gate fails a file no test loaded at all, and every file below 60 % lines.
 - Node's `fetch` cannot send a path with `..`; test path traversal with an encoded `/..%2F...` URL.
+- A SpeExpertDriver that is not stopped keeps polling: a failed test that leaves `driver.start()` without
+  `stop()` keeps the node test process alive forever (always wrap in try/finally).
+- `serialport` 13 installs its N-API binding through a postinstall script that npm 11 blocks by default;
+  the prebuilt binding still loads here (`SerialPort.list()` works). No COM ports are attached to this PC
+  at the moment (checked 2026-12-19).

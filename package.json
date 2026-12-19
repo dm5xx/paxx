@@ -26,7 +26,8 @@
     "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "serialport": "^13.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
