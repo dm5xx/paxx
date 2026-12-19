@@ -200,7 +200,9 @@
 - 2026-12-19: user: "low/mid/high counts for both amplifiers, the rest then probably per amplifier".
   Confirmed and made visible: member chips now show per-amplifier readings (mode, band, power level,
   output watts, temp); commands still go to both members (a combiner needs identical settings), readings
-  come from each amplifier's own status. Manual text updated; version 0.2.2.
+  come from each amplifier's own status. Manual text updated; version 0.2.2 built
+  (dist/Paxx-Setup-0.2.2.exe, 122,983,413 bytes, 19:34:51; Downloads copy, 0.2.1 copy removed; E: still not
+  mounted; commit 65ee623).
 - 2026-12-19: installer 0.2.1 built after the combined-members change (dist/Paxx-Setup-0.2.1.exe, 122,983,270
   bytes, 19:32; copy in Downloads, 0.2.0 copy removed). Commit 29153fa pushed. E: not mounted.
 - 2026-12-19: user: with 2 experts found, should Paxx show both, one PGXL in OpsLog or two? Decision: one
