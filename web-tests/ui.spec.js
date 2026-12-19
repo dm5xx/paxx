@@ -41,6 +41,21 @@ test('BAND and POWER keys change the LCD and the meter tiles', async ({ page }) 
   await expect(page.locator('[data-meter="level"] .tile-value')).toHaveText('MID');
 });
 
+test('the Power level tile sets LOW / MID / HIGH directly and marks the current level', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#live')).toHaveText('live');
+  await page.click('[data-meter="level"] [data-level="HIGH"]');
+  await expect(page.locator('[data-meter="level"] .tile-value')).toHaveText('HIGH');
+  await expect(page.locator('[data-meter="level"] [data-level="HIGH"]')).toHaveClass(/is-active/);
+  const row = page.locator('#activity .activity-row').first();
+  await expect(row).toContainText('powerlevel.set');
+  await expect(row.locator('.chip')).toHaveText('confirmed');
+  await page.click('[data-meter="level"] [data-level="LOW"]');
+  await expect(page.locator('[data-meter="level"] .tile-value')).toHaveText('LOW');
+  await expect(page.locator('[data-meter="level"] [data-level="LOW"]')).toHaveClass(/is-active/);
+  await expect(page.locator('[data-meter="level"] [data-level="HIGH"]')).not.toHaveClass(/is-active/);
+});
+
 test('TUNE needs a second click and reports the STANDBY rule honestly', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#live')).toHaveText('live');

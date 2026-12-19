@@ -197,6 +197,11 @@
   simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
   panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher
   specificity than `.key.is-active` - the active look needs `.is-active:hover` too.
+- 2026-12-19: user needs LOW/MID/HIGH on the Expert (combiner setup); PGXL has no power level; decided:
+  keeping it in Paxx is enough (no SPE-over-TCP bridge for now). UI: the "Power level" tile now has direct
+  LOW/MID/HIGH buttons (powerlevel.set, current level amber/active, disabled when offline or not in
+  capabilities.powerLevels); the panel POWER key still cycles (powerlevel.next). Combined group sends
+  powerlevel.set to all members. UI test 8 (level tile sets HIGH/LOW, chip confirmed); manual + docs updated.
 - 2026-12-19: user: "bind all keys in the remote-control interface". The SPE protocol keys that had no
   command are now bound: new generic commands `tuner.step {part: l|c, direction: up|down}` (TUNE_L/C_DOWN/UP
   0x05..0x08), `key.press {key: display|cat|left|right|set}` (DISPLAY 0x0C, CAT 0x0E, LEFT 0x0F, RIGHT 0x10,

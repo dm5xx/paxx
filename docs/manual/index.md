@@ -44,6 +44,11 @@ Forward power, SWR at the antenna and behind the ATU, the PA temperatures (upper
 supply voltage and current, and the power level. Blue tiles are RF values, amber tiles are supply and
 temperature values.
 
+The **Power level** tile has three buttons **LOW / MID / HIGH**: one click sets that level directly
+(`powerlevel.set`), the current level is highlighted amber. With amplifiers in **Combined** mode the
+command goes to all of them, like every other command. A level the amplifier does not offer is greyed out.
+The POWER key of the panel steps through the levels one by one.
+
 ## Conditions
 
 The amplifier's warnings and alarms in plain words (for example "Overheating", "SWR at the antenna"). While

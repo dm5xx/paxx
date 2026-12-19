@@ -120,12 +120,12 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### public/
 
-- app.js (492)
+- app.js (520)
   decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `applySnapshot`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`, `showView`, `loadSettings`, `renderAmpRow`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
 - index.html (112)
 - panel.js (209)
   decl: `num`, `hasKey`, `spePanel`
-- style.css (225)
+- style.css (234)
 
 ### tools/
 
@@ -239,6 +239,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - POWER_CYCLE = Object.freeze(['L', 'M', 'H'])  (src/drivers/spe-expert/SpeSimulator.js)
 - POWER_LEVELS = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/core/model/commands.js)
 - POWER_LEVELS = Object.freeze({ L: 'LOW', M: 'MID', H: 'HIGH' })  (src/drivers/spe-expert/status.js)
+- POWER_LEVEL_CHOICES = Object.freeze(['LOW', 'MID', 'HIGH'])  (public/app.js)
 - POWER_ON_TIMEOUT_MS = 15000  (src/drivers/spe-expert/SpeExpertDriver.js)
 - POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/drivers/spe-expert/SpeExpertDriver.js)
 - PROTOCOL_VERSION = '3.9.9'  (src/endpoints/pgxl/PgxlServer.js)

@@ -161,6 +161,15 @@ html, body {
 .tile.tone-amber { --tone: var(--orange); }
 .tile-title { font-size: 11px; color: var(--muted); }
 .tile-value { margin-top: 4px; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile-choices { display: flex; gap: 6px; margin-top: 8px; }
+.level-btn {
+  flex: 1 1 0; padding: 4px 2px; font-size: 11px; letter-spacing: .06em;
+  background: #1b222a; color: #dfe7ee; border: 1px solid #2b3642; border-radius: 6px; cursor: pointer;
+}
+.level-btn:hover:not(:disabled) { border-color: #4a3a22; background: #212a34; }
+.level-btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.level-btn:disabled { opacity: .32; cursor: not-allowed; }
+.level-btn.is-active, .level-btn.is-active:hover { background: #d79a45; border-color: #f0b665; color: #1a1206; font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   display: inline-block; padding: 3px 10px; border-radius: 999px;

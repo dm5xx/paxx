@@ -17,6 +17,7 @@ const keyEls = new Map(); // key id -> { button, key }
 const cellEls = new Map(); // cell label -> value element
 const ledEls = new Map(); // led id -> { item, led }
 const meterEls = new Map(); // meter id -> value element
+const levelEls = new Map(); // power level -> button of the Power level tile
 const activity = []; // newest first: { id, time, text, phase, reason }
 
 /** Tiles of the generic meters card: the same for every amplifier, values show '-' when unknown. */
@@ -31,6 +32,9 @@ const METERS = [
   { id: 'amps', title: 'Supply current', tone: 'amber', value: (s) => fmt(s.supplyAmps, ' A') },
   { id: 'level', title: 'Power level', tone: 'amber', value: (s) => s.powerLevel || '-' },
 ];
+
+/** Power levels the level tile offers as direct buttons (capabilities.powerLevels filters them). */
+const POWER_LEVEL_CHOICES = Object.freeze(['LOW', 'MID', 'HIGH']);
 
 function fmt(value, suffix = '') {
   return value == null ? '-' : `${value}${suffix}`;
@@ -202,6 +206,19 @@ function buildMeters() {
     tile.append(el('div', 'tile-title', meter.title));
     const value = el('div', 'tile-value', '-');
     tile.append(value);
+    if (meter.id === 'level') {
+      // direct LOW / MID / HIGH buttons next to the POWER key of the panel (absolute, powerlevel.set)
+      const choices = el('div', 'tile-choices');
+      for (const level of POWER_LEVEL_CHOICES) {
+        const button = el('button', 'level-btn', level);
+        button.type = 'button';
+        button.dataset.level = level;
+        button.addEventListener('click', () => send({ type: 'powerlevel.set', level }));
+        choices.append(button);
+        levelEls.set(level, button);
+      }
+      tile.append(choices);
+    }
     box.append(tile);
     meterEls.set(meter.id, value);
   }
@@ -212,6 +229,17 @@ function updateMeters() {
   for (const meter of METERS) {
     const node = meterEls.get(meter.id);
     if (node) node.textContent = state ? meter.value(state) : '-';
+  }
+  const caps = snapshot && snapshot.capabilities;
+  const online = Boolean(snapshot && snapshot.link === 'connected');
+  const current = state && state.powerLevel;
+  for (const [level, button] of levelEls) {
+    const supported = Boolean(caps) && Array.isArray(caps.powerLevels) && caps.powerLevels.includes(level);
+    button.disabled = !online || !supported;
+    button.title = supported
+      ? `Set power level ${level}`
+      : `Power level ${level} is not supported by this amplifier`;
+    button.classList.toggle('is-active', Boolean(current && current === level));
   }
 }
 
