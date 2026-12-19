@@ -16,7 +16,8 @@
 | UI tests | `npm run test:ui` | Playwright (chromium already in %LOCALAPPDATA%\\ms-playwright), server on 3100 with simulator |
 | Manual screenshot | `npm run manual` | fresh server on 3102, writes docs/manual/img/panel.png |
 | Code index | `python tools/gen_context.py` | regenerate `.claude/context/code-index.md` after adding files/exports |
-| Package | `npm run dist` | electron-builder NSIS, `--publish never` (release: see the release skill) |
+| Package | `npm run dist` | electron-builder NSIS -> `dist/Paxx-Setup-<ver>.exe` (+ latest.yml, blockmap); rebuilds serialport for Electron; takes ~90 s, run it in the background and poll `dist.log` (command timeout 30 s) |
+| Packaged app env | `PAXX_AMPLIFIER`, `PAXX_SERIAL_PORT`, `PAXX_PGXL_PORT` (default 9008), `PAXX_PGXL_HOST` | electron/main.js reads the same variables as src/index.js; without them: simulator + PGXL 9008 |
 
 ## Gotchas
 

@@ -24,7 +24,18 @@ function logger(file) {
 
 async function startServer(log) {
   const dataDir = path.join(app.getPath('userData'), 'data');
-  paxx = createApp({ dataDir, log });
+  // Same environment as the standalone entry: PAXX_AMPLIFIER (simulator | serial | none),
+  // PAXX_SERIAL_PORT (e.g. COM3), PAXX_PGXL_PORT (default 9008, 'off' disables), PAXX_PGXL_HOST.
+  const pgxlEnv = process.env.PAXX_PGXL_PORT === undefined ? '9008' : process.env.PAXX_PGXL_PORT;
+  const pgxlPort = pgxlEnv === 'off' || pgxlEnv === '' ? null : Number(pgxlEnv);
+  paxx = createApp({
+    dataDir,
+    log,
+    amplifier: process.env.PAXX_AMPLIFIER || 'simulator',
+    serialPath: process.env.PAXX_SERIAL_PORT || null,
+    pgxlPort,
+    pgxlHost: process.env.PAXX_PGXL_HOST || '127.0.0.1',
+  });
   // a free loopback port per start; the configured LAN port comes with the settings page (phase 4)
   return paxx.start({ port: 0, host: '127.0.0.1' });
 }

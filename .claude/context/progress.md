@@ -70,6 +70,18 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: user: "is the code Python? make a Qt app exe for Windows, caesar UI/UX". Answer: no - Paxx is
+  Node.js + Electron (the web UI / caesar style is already there); the Windows exe comes from
+  electron-builder. Built it: `npm run dist` -> dist/Paxx-Setup-0.1.0.exe (123 MB, NSIS, serialport rebuilt
+  for Electron 45.8.2 via @electron/rebuild), copied to E:\paxx with latest.yml. electron/main.js now reads
+  the same env as src/index.js (PAXX_AMPLIFIER, PAXX_SERIAL_PORT, PAXX_PGXL_PORT default 9008,
+  PAXX_PGXL_HOST). Default in the packaged app without env: simulator + PGXL port 9008.
+- 2026-12-19: photos of OpsLog's amplifier settings (E:\paxx\paxx-probe\WhatsApp ...jpeg): **two SPE 2K-FA**
+  (SPE 2K-FA-1 on COM4, SPE 2K-FA-2 on COM3, 19200 baud, OpsLog says OPERATE toggle + live status only; band/
+  power/antenna by the transceiver CAT) and **"Amplificateurs commandes ensemble"** ticked for both (share a
+  combiner: ON/OFF/OPERATE act on both, one power bar). Facts in knowledge spe-expert.md. Open: Paxx has one
+  amplifier ('spe') today -> needs two-amplifier support (asked the user how: pair/combiner vs two panels vs
+  both like OpsLog).
 - 2026-12-19: PGXL capture 4 (probe switching state IDLE): 30 s, 120 status, ONE operate=1, no repeats, status
   IDLE right after (fixture opslog-pgxl-operate-ok.log). OpsLog is satisfied with one command + state=IDLE.
 - 2026-12-19: **phase 5 built**: endpoints/pgxl/PgxlServer.js + PgxlStatusFormatter.js, App options pgxlPort/

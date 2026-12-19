@@ -97,7 +97,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### electron/
 
-- main.js (147)
+- main.js (158)
   decl: `logger`, `startServer`, `ownOrigin`, `guard`, `openWindow`, `buildMenu`, `startUpdater`
 
 ### public/
