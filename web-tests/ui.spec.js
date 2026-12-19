@@ -1,0 +1,68 @@
+'use strict';
+const { test, expect } = require('@playwright/test');
+
+// The tests share one server with the simulated SPE 2K-FA and run in order (serial).
+test.describe.configure({ mode: 'serial' });
+
+test('shows the SPE EXPERT 2K-FA panel and connects live', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('Paxx');
+  await expect(page.locator('#live')).toHaveText('live');
+  await expect(page.locator('#device-name')).toHaveText('SPE EXPERT 2K-FA');
+  await expect(page.locator('.lcd-mode-text')).toHaveText('Standby');
+  await expect(page.locator('[data-cell="BAND"] .lcd-cell-value')).toHaveText('160 m');
+  await expect(page.locator('[data-cell="TEMP"] .lcd-cell-value')).toHaveText('33\u00b0C');
+  await expect(page.locator('[data-key="operate"]')).toBeEnabled();
+  await expect(page.locator('[data-key="on"]')).toBeDisabled(); // no remote-on line configured
+  await expect(page.locator('[data-key="display"]')).toBeDisabled(); // no Paxx command yet
+  await expect(page.locator('[data-led="op"]')).not.toHaveClass(/is-on/);
+  await expect(page.locator('#conditions')).toHaveText('No warnings, no alarms.');
+});
+
+test('OPERATE switches to operate: LCD, active key, OP LED and activity', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#live')).toHaveText('live');
+  await page.click('[data-key="operate"]');
+  await expect(page.locator('.lcd-mode-text')).toHaveText('Operate');
+  await expect(page.locator('[data-key="operate"]')).toHaveClass(/is-active/);
+  await expect(page.locator('[data-led="op"]')).toHaveClass(/is-on/);
+  const row = page.locator('#activity .activity-row').first();
+  await expect(row).toContainText('Operate');
+  await expect(row.locator('.chip')).toHaveText('confirmed');
+});
+
+test('BAND and POWER keys change the LCD and the meter tiles', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#live')).toHaveText('live');
+  await page.click('[data-key="band-up"]');
+  await expect(page.locator('[data-cell="BAND"] .lcd-cell-value')).toHaveText('80 m');
+  await page.click('[data-key="power"]');
+  await expect(page.locator('[data-meter="level"] .tile-value')).toHaveText('MID');
+});
+
+test('TUNE needs a second click and reports the STANDBY rule honestly', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#live')).toHaveText('live');
+  await page.click('[data-key="tune"]');
+  await expect(page.locator('#hint')).toContainText('click again within 3 seconds');
+  await expect(page.locator('[data-key="tune"]')).toHaveClass(/is-armed/);
+  await page.click('[data-key="tune"]');
+  const row = page.locator('#activity .activity-row').first();
+  await expect(row).toContainText('Tune');
+  await expect(row.locator('.chip')).toHaveText('failed');
+  await expect(row).toContainText('TUNE needs the amplifier in STANDBY');
+});
+
+test('back in standby, TUNE is accepted and the command list keeps the history', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#live')).toHaveText('live');
+  await page.click('[data-key="operate"]');
+  await expect(page.locator('.lcd-mode-text')).toHaveText('Standby');
+  await page.click('[data-key="tune"]');
+  await page.click('[data-key="tune"]');
+  const row = page.locator('#activity .activity-row').first();
+  await expect(row).toContainText('Tune');
+  await expect(row.locator('.chip')).toHaveText('accepted');
+  // the list lives in the page, not on the server: this page load sent Operate + Tune
+  await expect(page.locator('#activity .activity-row')).toHaveCount(2);
+});

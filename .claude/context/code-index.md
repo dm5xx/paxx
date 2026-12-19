@@ -10,9 +10,9 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/app/
 
-- App.js (30)
+- App.js (49)
   decl: `createApp`
-  exports: `{ createApp, PUBLIC_DIR };`
+  exports: `{ createApp, PUBLIC_DIR, AMPLIFIER_KINDS };`
 
 ### src/core/
 
@@ -21,7 +21,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/core/amp/
 
-- AmplifierService.js (105)
+- AmplifierService.js (111)
   decl: `AmplifierService`
   exports: `{ AmplifierService };`
 
@@ -70,12 +70,12 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/server/
 
-- ApiRoutes.js (26)
-  decl: `health`, `buildApiRoutes`
-  exports: `{ API_VERSION, buildApiRoutes, health };`
-- HttpServer.js (110)
-  decl: `HttpServer`, `sendJson`
-  exports: `{ HttpServer, MIME };`
+- ApiRoutes.js (82)
+  decl: `health`, `statePayload`, `commandHandler`, `eventsHandler`, `buildApiRoutes`
+  exports: `{ API_VERSION, SOURCE, SSE_HEARTBEAT_MS, buildApiRoutes, health, statePayload };`
+- HttpServer.js (158)
+  decl: `HttpServer`, `readBody`, `sendJson`
+  exports: `{ HttpServer, MIME, MAX_BODY_BYTES };`
 - Router.js (28)
   decl: `Router`
   exports: `{ Router };`
@@ -87,8 +87,12 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### public/
 
-- index.html (17)
-- style.css (31)
+- app.js (315)
+  decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applySnapshot`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`
+- index.html (72)
+- panel.js (194)
+  decl: `num`, `spePanel`
+- style.css (193)
 
 ### tools/
 
@@ -100,8 +104,10 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### test/
 
-- amplifier-service.test.js (147)
+- amplifier-service.test.js (159)
   decl: `makeService`
+- api.test.js (175)
+  decl: `startApp`, `waitForState`, `postCommand`, `parseEvent`, `openEvents`, `waitForEvent`
 - bridge-router.test.js (86)
   decl: `makeAmp`
 - capabilities-state.test.js (62)
@@ -131,6 +137,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 ### Constants
 
 - ALARM_IDS = Object.freeze(Object.values(ALARMS))  (src/core/model/conditions.js)
+- AMPLIFIER_KINDS = Object.freeze(['simulator', 'none'])  (src/app/App.js)
 - API_VERSION = 1  (src/server/ApiRoutes.js)
 - ATU_BY_CHAR = Object.freeze({ a: 'on', b: 'bypass', t: 'tunable' })  (src/drivers/spe-expert/status.js)
 - BAND_CODES = Object.freeze(Object.fromEntries(Object.entries(SPE_BAND_METRES).map(([code, ...  (src/drivers/spe-expert/status.js)
@@ -148,6 +155,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - GUIDE_CSV = 'C,20K,S,R,x,1,00,1a,0r,L,0000, 0.00, 0.00, 0.0, 0.0,033,000,000,N,N'  (test/spe-status.test.js)
 - KEY_NAMES = Object.freeze(Object.fromEntries(Object.entries(KEYS).map(([name, code]) => [...  (src/drivers/spe-expert/keys.js)
 - MAX_ANTENNAS = 6  (src/core/model/commands.js)
+- MAX_BODY_BYTES = 64 * 1024  (src/server/HttpServer.js)
 - MAX_INPUTS = 2  (src/core/model/commands.js)
 - MODEL_BY_ID = Object.freeze({ '20K': '2K-FA', '13K': '1.3K-FA' })  (src/drivers/spe-expert/status.js)
 - OK_PHASES = Object.freeze([OUTCOME.CONFIRMED, OUTCOME.ACCEPTED])  (src/core/bridge/EarlyReply.js)
@@ -160,6 +168,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - POWER_ORDER = Object.freeze(['LOW', 'MID', 'HIGH'])  (src/drivers/spe-expert/SpeExpertDriver.js)
 - PUBLIC_DIR = path.join(__dirname, '..', '..', 'public')  (src/app/App.js)
 - REMOTE_ON = { line: 'dtr', activeLevel: true, pulseMs: 5 }  (test/spe-driver-power.test.js)
+- SOURCE = 'http'  (src/server/ApiRoutes.js)
+- SSE_HEARTBEAT_MS = 15000  (src/server/ApiRoutes.js)
 - STATUS_LENGTH = 67  (src/drivers/spe-expert/status.js)
 - STATUS_PAYLOAD_BYTES = 67  (src/drivers/spe-expert/frames.js)
 - STATUS_TIMEOUT_MS = 1500  (src/drivers/spe-expert/SpeExpertDriver.js)

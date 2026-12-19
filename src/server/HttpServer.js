@@ -39,15 +39,26 @@ class HttpServer {
     return this.handleStatic(req, res, url);
   }
 
-  handleApi(req, res, url) {
+  async handleApi(req, res, url) {
     const route = this.router.match(req.method, url.pathname);
     if (!route) return sendJson(res, 404, { error: 'not_found', path: url.pathname });
-    const ctx = { url, query: url.searchParams, json: (status, body) => sendJson(res, status, body) };
+    let body;
     try {
-      route.handler(ctx);
+      body = await readBody(req, MAX_BODY_BYTES);
+    } catch (e) {
+      if (e.code === 'BODY_TOO_LARGE') {
+        req.resume(); // drain the rest quietly
+        return sendJson(res, 413, { error: 'payload_too_large' });
+      }
+      this.log(`api ${url.pathname}: ${e.message}`);
+      return sendJson(res, 400, { error: 'bad_request' });
+    }
+    const ctx = { req, res, url, query: url.searchParams, body, json: (status, payload) => sendJson(res, status, payload) };
+    try {
+      await route.handler(ctx);
     } catch (e) {
       this.log(`api ${url.pathname}: ${e.message}`);
-      sendJson(res, 500, { error: 'internal_error' });
+      if (!res.headersSent) sendJson(res, 500, { error: 'internal_error' });
     }
   }
 
@@ -98,6 +109,43 @@ class HttpServer {
   }
 }
 
+/** Maximum request body of an API call (commands are small JSON objects). */
+const MAX_BODY_BYTES = 64 * 1024;
+
+/**
+ * Reads the request body as UTF-8 text, at most `limit` bytes.
+ * Rejects with code BODY_TOO_LARGE above the limit.
+ */
+function readBody(req, limit) {
+  if (req.method === 'GET' || req.method === 'HEAD') return Promise.resolve('');
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let done = false;
+    req.on('data', (chunk) => {
+      if (done) return;
+      size += chunk.length;
+      if (size > limit) {
+        done = true;
+        const err = new Error('request body too large');
+        err.code = 'BODY_TOO_LARGE';
+        reject(err);
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (!done) resolve(Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', (e) => {
+      if (!done) {
+        done = true;
+        reject(e);
+      }
+    });
+  });
+}
+
 function sendJson(res, status, body) {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
@@ -107,4 +155,4 @@ function sendJson(res, status, body) {
   res.end(payload);
 }
 
-module.exports = { HttpServer, MIME };
+module.exports = { HttpServer, MIME, MAX_BODY_BYTES };

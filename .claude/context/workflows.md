@@ -7,6 +7,8 @@
 | Run app | `npm run app` | Electron; data in `%APPDATA%/Paxx` |
 | Unit tests | `npm test` | node --test + coverage gate + code-index check |
 | Fast tests | `npm run test:fast` | no coverage, no index check |
+| UI tests | `npm run test:ui` | Playwright (chromium already in %LOCALAPPDATA%\\ms-playwright), server on 3100 with simulator |
+| Manual screenshot | `npm run manual` | fresh server on 3102, writes docs/manual/img/panel.png |
 | Code index | `python tools/gen_context.py` | regenerate `.claude/context/code-index.md` after adding files/exports |
 | Package | `npm run dist` | electron-builder NSIS, `--publish never` (release: see the release skill) |
 

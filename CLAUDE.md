@@ -7,6 +7,9 @@ Paxx. More amplifiers (e.g. OM Power) and more exposed protocols are planned: am
 endpoints are separate, the core bridge between them stays the same.
 General rules: `~/.claude/CLAUDE.md`. Shared knowledge: `~/knowledge` (the SessionStart hook lists matching entries;
 protocol facts live in `proto/spe-expert.md` and `proto/powergenius-xl.md`).
+UI/UX follows `../caesar` (dark cards, amber card titles, brand + device + live pill in the top bar, tiles with a
+coloured top line, green = active); the panel layout is an abstraction of the real front panels, photos are not
+copied (see `public/panel.js`).
 Binding rules: `~/knowledge/practices/node-web-app.md` (English UI/manual, tests + coverage gate, living manual,
 review before done) and `~/knowledge/practices/cpp-embedded-design.md` (layering, SOLID, ports injected).
 kb: spe expert 2k-fa powergenius pgxl 4o3a flexradio opslog serial electron playwright

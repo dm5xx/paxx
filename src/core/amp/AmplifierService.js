@@ -82,10 +82,16 @@ class AmplifierService extends EventEmitter {
     }
   }
 
-  /** Driver reported a new state (partial objects are merged over the empty state). */
+  /**
+   * Driver reported a new state (partial objects are merged over the empty state).
+   * An unchanged state only moves the timestamp: no event, so the 2/s status poll does not flood
+   * the event stream (SSE) when nothing happened.
+   */
   updateState(state) {
-    this.state = copyState({ ...emptyState(), ...state });
+    const next = copyState({ ...emptyState(), ...state });
     this.updatedAt = this.clock();
+    if (JSON.stringify(next) === JSON.stringify(this.state)) return;
+    this.state = next;
     this.emit('state', this.snapshot());
   }
 

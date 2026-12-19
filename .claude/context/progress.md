@@ -8,7 +8,7 @@
 | 1 | Repo scaffold: git, package.json, CLAUDE.md, context, stack node-tool, tests green, coverage gate, gen_context, `gh repo create dm5xx/paxx --public` | done (public repo live) |
 | 2 | Core: model, capabilities, generic commands, outcomes, AmplifierService, BridgeRouter + tests | done |
 | 3 | SPE Expert driver: frame codec, status CSV parser, key table, key sequencer (absolute -> relative keys with read-back), link state machine, simulated SPE amplifier, remote-on (DTR/RTS, line/polarity to measure) | done (remote-on configurable, not verified on hardware) |
-| 4 | Local server, HTTP API (/api/v1/state, /commands, SSE), config with schemaVersion + migrations, front-panel UI (English), Electron shell, Playwright tests, manual chapter + scripted screenshots | next (UI needs the front-panel reference) |
+| 4 | Local server, HTTP API (/api/v1/state, /commands, SSE), front-panel UI (English, caesar style), Playwright tests, manual chapter + scripted screenshot | partly done (see log); open: config store + migrations, serial/TCP transport + LAN/token, Electron run, settings tab |
 | 5 | PGXL LAN emulation: TCP 9008 (banner, C/R/S), command map, status formatter with units, reply policy table, OpsLog replay fixtures, node-red as second client | open |
 | 6 | PGXL USB emulation - scope not fixed yet: the user collects information / logs. No USB command channel is documented for the PGXL | open |
 | 7 | Extensibility proof: second driver (e.g. OM Power) + second endpoint | open |
@@ -65,3 +65,12 @@
   (poll, link, echo wait, absolute commands as key sequences with status read-back, tune standby rule, power.off,
   remote-on pulse), SpeSimulator (byte-level). 66 tests, drivers 99 % lines / 92 % branches. Gotcha found: a
   property named `off` on an EventEmitter shadows EventEmitter#off - the simulator flag is `poweredOff`.
+- 2026-12-19: user: find PA photos on the net, make an abstraction, UI/UX like caesar, free hand.
+  Front panel reference: SPE 2K-FA product photo (spetlc.com/images/clipart/Expert2K-FA-Small.jpg, viewed in
+  four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
+  Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
+  keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: phase 4 part 1: HttpServer body + SSE plumbing, ApiRoutes state/commands/events, App wiring with the
+  simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
+  panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher
+  specificity than `.key.is-active` - the active look needs `.is-active:hover` too.

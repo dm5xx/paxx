@@ -96,7 +96,33 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
 - Tests: harness/model/service/router + frames/status/driver/simulator tests (66); coverage gate
   `tools/coverage-gate.js`; code index `tools/gen_context.py`.
 
-## Next (phase 4)
+## What exists (phase 4, part 1: HTTP API + UI)
 
-HTTP API (state, commands, SSE), config store with schemaVersion + migrations, front-panel UI (needs the
-front-panel reference from the user), Electron wiring of driver + router, Playwright tests, manual chapter.
+- `src/server/HttpServer.js`: API requests read a UTF-8 body (max 64 KiB -> 413 payload_too_large); the route
+  context carries `{ req, res, url, query, body, json }`; SSE routes keep the response open.
+- `src/server/ApiRoutes.js`: `GET /api/v1/health`, `GET /api/v1/state` (router snapshot of the `http` source +
+  capabilities, empty payload without an amplifier), `POST /api/v1/commands` (JSON body -> `router.send('http', ...)`
+  -> `{ phase, reason? }`, 400 invalid_json), `GET /api/v1/events` (SSE: initial `state` event, every router state
+  change, `: ping` heartbeat every 15 s, cleanup on request close). Source name is `http` (user decision:
+  parallel direct operation, no mode switch).
+- `src/app/App.js`: `createApp({ dataDir, publicDir, log, amplifier: 'simulator' | 'none' })` builds router +
+  `SpeSimulator`/`SpeExpertDriver`/`AmplifierService` ('spe') + HttpServer; `start` starts the driver then the
+  listener, `close` stops both. Unknown amplifier kind throws.
+- `src/core/amp/AmplifierService.js`: an unchanged state only moves `updatedAt`, no `state` event (keeps the SSE
+  quiet during the 2/s poll).
+- `public/`: `panel.js` (panel abstraction: PANEL_SPECS for 2K-FA, 1.3K-FA and `generic`; keys bound to generic
+  commands or disabled, PHASE_TEXT/WARNING_TEXT/ALARM_TEXT, commandText, modeText, panelFor), `app.js` (EventSource
+  on /api/v1/events, fetch of commands, activity list, TUNE needs a second click within 3 s), `index.html`,
+  `style.css` (caesar style: dark cards, amber titles, brand + device + live pill in the top bar, tiles with
+  coloured top line, green = active).
+- `web-tests/`: `serve.js`, `ui.spec.js` (5 Playwright tests against the simulator), `manual.spec.js`
+  (screenshot -> docs/manual/img/panel.png); `playwright.config.js` (ports 3100 ui, 3102 manual).
+- `docs/manual/index.md`: first chapter (panel, meters, conditions, activity, outcomes, TUNE rule).
+
+## Next
+
+- Config store (`config.json` with schemaVersion + migrations), transport selection (serial port + TCP), LAN
+  bind/token for the HTTP API, Electron wiring check (`npm run app`), settings tab in the UI.
+- Phase 5: PGXL endpoint on 9008 (PxlServer, reply policy with EarlyReplyGate, status formatter, replay
+  fixtures from the OpsLog capture).
+- Manual chapters for settings, HTTP API and the bridge; screenshots via `npm run manual`.

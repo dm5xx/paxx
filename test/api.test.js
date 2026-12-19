@@ -1,0 +1,175 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createApp } = require('../src/app/App');
+const { OUTCOME } = require('../src/core/model/outcomes');
+
+async function startApp(options = {}) {
+  const app = createApp({ log: () => {}, ...options });
+  const info = await app.start({ port: 0 });
+  return { app, base: info.url };
+}
+
+async function waitForState(base, predicate, timeoutMs = 4000) {
+  const start = Date.now();
+  for (;;) {
+    const res = await fetch(`${base}/api/v1/state`);
+    const body = await res.json();
+    if (predicate(body)) return body;
+    if (Date.now() - start > timeoutMs) throw new Error('state timeout');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+function postCommand(base, command) {
+  return fetch(`${base}/api/v1/commands`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: typeof command === 'string' ? command : JSON.stringify(command),
+  });
+}
+
+function parseEvent(raw) {
+  if (raw.startsWith(':')) return { event: 'comment', text: raw };
+  const lines = raw.split('\n');
+  const type = lines.find((l) => l.startsWith('event: '));
+  const data = lines.find((l) => l.startsWith('data: '));
+  if (!type || !data) return null;
+  return { event: type.slice(7), data: JSON.parse(data.slice(6)) };
+}
+
+/** Opens the SSE stream and collects parsed events. */
+async function openEvents(base) {
+  const controller = new AbortController();
+  const res = await fetch(`${base}/api/v1/events`, { signal: controller.signal });
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  const events = [];
+  let buffer = '';
+  const pump = (async () => {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index = buffer.indexOf('\n\n');
+      while (index >= 0) {
+        const raw = buffer.slice(0, index);
+        buffer = buffer.slice(index + 2);
+        const event = parseEvent(raw);
+        if (event) events.push(event);
+        index = buffer.indexOf('\n\n');
+      }
+    }
+  })().catch(() => {});
+  return { res, events, pump, close: () => controller.abort() };
+}
+
+async function waitForEvent(events, predicate, timeoutMs = 4000) {
+  const start = Date.now();
+  for (;;) {
+    const found = events.find(predicate);
+    if (found) return found;
+    if (Date.now() - start > timeoutMs) throw new Error('event timeout');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+test('GET /api/v1/state reports the simulated amplifier with capabilities', async () => {
+  const { app, base } = await startApp();
+  try {
+    const body = await waitForState(base, (b) => b.link === 'connected');
+    assert.equal(body.amplifierId, 'spe');
+    assert.equal(body.state.model, '2K-FA');
+    assert.equal(body.state.mode, 'standby');
+    assert.equal(body.state.bandMetres, 160);
+    assert.ok(body.capabilities.bands.includes(20));
+    assert.equal(body.capabilities.powerOn, false);
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /api/v1/commands drives the amplifier and answers the outcome', async () => {
+  const { app, base } = await startApp();
+  try {
+    await waitForState(base, (b) => b.link === 'connected');
+    let res = await postCommand(base, { type: 'operate.set', operate: true });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { phase: OUTCOME.CONFIRMED });
+    let body = await waitForState(base, (b) => b.state.mode === 'operate');
+    assert.equal(body.state.mode, 'operate');
+
+    res = await postCommand(base, { type: 'band.set', metres: 20 });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).phase, OUTCOME.CONFIRMED);
+    body = await waitForState(base, (b) => b.state.bandMetres === 20);
+    assert.equal(body.state.bandMetres, 20);
+
+    res = await postCommand(base, { type: 'power.on' });
+    assert.equal(res.status, 200);
+    const unsupported = await res.json();
+    assert.equal(unsupported.phase, OUTCOME.NOT_SUPPORTED);
+    assert.match(unsupported.reason, /does not support power\.on/);
+
+    res = await postCommand(base, { type: 'no.such.command' });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).phase, OUTCOME.FAILED);
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /api/v1/commands rejects bad and oversized bodies', async () => {
+  const { app, base } = await startApp();
+  try {
+    const bad = await postCommand(base, '{not json');
+    assert.equal(bad.status, 400);
+    assert.deepEqual(await bad.json(), { error: 'invalid_json' });
+    const huge = await postCommand(base, 'x'.repeat(70000));
+    assert.equal(huge.status, 413);
+    assert.deepEqual(await huge.json(), { error: 'payload_too_large' });
+  } finally {
+    await app.close();
+  }
+});
+
+test('GET /api/v1/events streams the initial state and every change', async () => {
+  const { app, base } = await startApp();
+  const stream = await openEvents(base);
+  try {
+    assert.match(stream.res.headers.get('content-type'), /text\/event-stream/);
+    const first = await waitForEvent(stream.events, (e) => e.event === 'state' && e.data.link === 'connected');
+    assert.equal(first.data.amplifierId, 'spe');
+    await postCommand(base, { type: 'operate.set', operate: true });
+    const changed = await waitForEvent(stream.events, (e) => e.event === 'state' && e.data.state.mode === 'operate');
+    assert.equal(changed.data.state.mode, 'operate');
+  } finally {
+    stream.close();
+    await app.close();
+  }
+});
+
+test('closing the app ends an open event stream', async () => {
+  const { app, base } = await startApp();
+  const stream = await openEvents(base);
+  await waitForEvent(stream.events, (e) => e.event === 'state');
+  await app.close();
+  await stream.pump;
+});
+
+test('without an amplifier the state is empty and commands fail honestly', async () => {
+  const { app, base } = await startApp({ amplifier: 'none' });
+  try {
+    const res = await fetch(`${base}/api/v1/state`);
+    assert.deepEqual(await res.json(), {
+      amplifierId: null, link: 'disconnected', updatedAt: null, capabilities: null, state: null,
+    });
+    const cmd = await postCommand(base, { type: 'operate.set', operate: true });
+    assert.equal(cmd.status, 200);
+    assert.deepEqual(await cmd.json(), { phase: OUTCOME.FAILED, reason: 'no amplifier configured' });
+    assert.throws(() => createApp({ amplifier: 'martian' }), /unknown amplifier kind: martian/);
+  } finally {
+    await app.close();
+  }
+});

@@ -109,6 +109,18 @@ test('link events update the snapshot; unknown link values are ignored and logge
   assert.deepEqual(logs, ['amplifier amp1: ignored unknown link value maybe']);
 });
 
+test('an unchanged state is not emitted again, only the timestamp moves', () => {
+  const { driver, service } = makeService();
+  const events = [];
+  service.on('state', (snap) => events.push(snap));
+  driver.emitState({ mode: MODE.OPERATE, bandMetres: 20 });
+  driver.emitState({ mode: MODE.OPERATE, bandMetres: 20 });
+  assert.equal(events.length, 1);
+  assert.equal(service.snapshot().updatedAt, '2026-12-19T00:00:02Z');
+  driver.emitState({ mode: MODE.STANDBY, bandMetres: 20 });
+  assert.equal(events.length, 2);
+});
+
 test('onAccepted runs when the command starts, before the driver finishes', async () => {
   let release;
   const gate = new Promise((resolve) => { release = resolve; });
