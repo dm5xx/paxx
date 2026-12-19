@@ -111,6 +111,9 @@ function updateMembers() {
     if (member.link !== 'connected') chip.classList.add('is-offline');
     const parts = [member.name || member.id, member.link === 'connected' ? 'connected' : 'offline'];
     if (member.mode) parts.push(modeText({ mode: member.mode }));
+    if (member.bandMetres) parts.push(`${member.bandMetres} m`);
+    if (member.powerLevel) parts.push(member.powerLevel);
+    if (member.outputWatts) parts.push(`${member.outputWatts} W`);
     if (member.tempC != null) parts.push(`${member.tempC}°C`);
     chip.textContent = parts.join(' · ');
     chip.title = member.id;

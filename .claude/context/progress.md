@@ -197,6 +197,10 @@
   simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
   panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher
   specificity than `.key.is-active` - the active look needs `.is-active:hover` too.
+- 2026-12-19: user: "low/mid/high counts for both amplifiers, the rest then probably per amplifier".
+  Confirmed and made visible: member chips now show per-amplifier readings (mode, band, power level,
+  output watts, temp); commands still go to both members (a combiner needs identical settings), readings
+  come from each amplifier's own status. Manual text updated; version 0.2.2.
 - 2026-12-19: installer 0.2.1 built after the combined-members change (dist/Paxx-Setup-0.2.1.exe, 122,983,270
   bytes, 19:32; copy in Downloads, 0.2.0 copy removed). Commit 29153fa pushed. E: not mounted.
 - 2026-12-19: user: with 2 experts found, should Paxx show both, one PGXL in OpsLog or two? Decision: one

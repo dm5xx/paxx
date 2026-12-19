@@ -120,7 +120,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### public/
 
-- app.js (544)
+- app.js (547)
   decl: `byId`, `fmt`, `el`, `setLive`, `connect`, `applyCommandEvent`, `applySnapshot`, `updateMembers`, `buildPanel`, `renderCluster`, `renderLcd`, `updatePanel`, `buildMeters`, `updateMeters`, `updateConditions`, `addActivityEntry`, `renderActivity`, `send`, `setHint`, `armKey`, `onKey`, `runKey`, `showView`, `loadSettings`, `renderAmpRow`, `renderSettings`, `nextAmpId`, `scanPorts`, `addAmp`, `saveSettings`
 - index.html (113)
 - panel.js (209)
