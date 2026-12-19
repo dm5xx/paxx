@@ -17,6 +17,7 @@ const POWER_ON_TIMEOUT_MS = 15000;
 const FAIL_LIMIT = 3; // unanswered status requests in a row before the link counts as disconnected
 const RECONNECT_MS = 2000; // delay before a reopened transport after the link dropped (USB hiccup)
 const STATUS_TRIES = 2; // status requests tried before a command gives up
+const MISS_RETRY_MS = 150; // quick second poll after an unanswered status request
 
 /** What the two models can do, from the Application Programmer's Guide p. 7-9. */
 const BASE_CAPABILITIES = Object.freeze({
@@ -65,7 +66,7 @@ class SpeExpertDriver extends EventEmitter {
   constructor({
     transport, model = '2K-FA', remoteOn = null, pollIntervalMs = POLL_INTERVAL_MS,
     echoTimeoutMs = ECHO_TIMEOUT_MS, statusTimeoutMs = STATUS_TIMEOUT_MS, powerOnTimeoutMs = POWER_ON_TIMEOUT_MS,
-    reconnectMs = RECONNECT_MS, timers = DEFAULT_TIMERS, log = () => {},
+    reconnectMs = RECONNECT_MS, missRetryMs = MISS_RETRY_MS, timers = DEFAULT_TIMERS, log = () => {},
   } = {}) {
     super();
     if (!transport) throw new Error('transport is required');
@@ -78,6 +79,7 @@ class SpeExpertDriver extends EventEmitter {
     this.statusTimeoutMs = statusTimeoutMs;
     this.powerOnTimeoutMs = powerOnTimeoutMs;
     this.reconnectMs = reconnectMs;
+    this.missRetryMs = missRetryMs;
     this.timers = timers;
     this.log = log;
     this.decoder = new AmpFrameDecoder();
@@ -90,6 +92,7 @@ class SpeExpertDriver extends EventEmitter {
     this.statusFailures = 0;
     this.pollTimer = null;
     this.pollPending = false;
+    this.missTimer = null;
     this.reconnectTimer = null;
     this.stopping = false;
     this.started = false;
@@ -124,6 +127,8 @@ class SpeExpertDriver extends EventEmitter {
     this.stopping = true;
     if (this.pollTimer) this.timers.clearInterval(this.pollTimer);
     this.pollTimer = null;
+    if (this.missTimer) this.timers.clearTimeout(this.missTimer);
+    this.missTimer = null;
     if (this.reconnectTimer) this.timers.clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.pollPending = false;
@@ -147,8 +152,17 @@ class SpeExpertDriver extends EventEmitter {
   poll() {
     if (!this.started || this.pollPending) return;
     this.pollPending = true;
-    this.enqueue(() => this.syncState()).then(() => {
+    this.enqueue(() => this.syncState()).then((ok) => {
       this.pollPending = false;
+      // a single lost status answer is normal on a real link: try again at once instead of waiting
+      // for the next poll tick, so the panel does not stutter
+      if (!ok && this.started && !this.stopping && !this.missTimer && this.statusFailures < FAIL_LIMIT) {
+        this.missTimer = this.timers.setTimeout(() => {
+          this.missTimer = null;
+          this.poll();
+        }, this.missRetryMs);
+        if (this.missTimer && typeof this.missTimer.unref === 'function') this.missTimer.unref();
+      }
     });
   }
 
@@ -164,7 +178,8 @@ class SpeExpertDriver extends EventEmitter {
       return true;
     } catch (e) {
       this.statusFailures += 1;
-      if (this.statusFailures === 1) this.log(`status not answered: ${e.message}`);
+      // single lost answers are retried silently; only the FAIL_LIMIT miss (link down) is logged
+      if (this.statusFailures === FAIL_LIMIT) this.log(`status not answered: ${e.message}`);
       if (this.statusFailures >= FAIL_LIMIT) this.setLink(LINK.DISCONNECTED);
       return false;
     }
@@ -200,6 +215,8 @@ class SpeExpertDriver extends EventEmitter {
     if (this.reconnectTimer) return;
     if (this.pollTimer) this.timers.clearInterval(this.pollTimer);
     this.pollTimer = null;
+    if (this.missTimer) this.timers.clearTimeout(this.missTimer);
+    this.missTimer = null;
     this.reconnectTimer = this.timers.setTimeout(() => {
       this.reconnectTimer = null;
       if (!this.started) return;

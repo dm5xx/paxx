@@ -74,7 +74,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/drivers/spe-expert/
 
-- SpeExpertDriver.js (485)
+- SpeExpertDriver.js (502)
   decl: `capabilitiesFor`, `SpeExpertDriver`
   exports: `{ SpeExpertDriver, capabilitiesFor, BASE_CAPABILITIES, POWER_ORDER };`
 - SpeScanner.js (82)
@@ -228,6 +228,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - MAX_ANTENNAS = 6  (src/core/model/commands.js)
 - MAX_BODY_BYTES = 64 * 1024  (src/server/HttpServer.js)
 - MAX_INPUTS = 2  (src/core/model/commands.js)
+- MISS_RETRY_MS = 150  (src/drivers/spe-expert/SpeExpertDriver.js)
 - MODEL_BY_ID = Object.freeze({ '20K': '2K-FA', '13K': '1.3K-FA' })  (src/drivers/spe-expert/status.js)
 - NO_RF_DBM = 30  (src/endpoints/pgxl/PgxlStatusFormatter.js)
 - NO_RF_RETURN_LOSS = -60  (src/endpoints/pgxl/PgxlStatusFormatter.js)

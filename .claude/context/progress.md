@@ -70,6 +70,20 @@
   four crops); other brands' sites refused (404/429), their control sets come from the OpsLog wiki (ACOM,
   Elecraft KPA, OM Power, RF2K-S, PGXL). Abstraction: public/panel.js specs per model (2K-FA, 1.3K-FA, generic);
   keys bound to generic commands or disabled with the reason; LCD with the real cells IN/BAND/ANT/CAT/OUT/SWR/TEMP.
+- 2026-12-19: driver/device story on this PC (2K-FA USB = FTDI FT232R, VID_0403 PID_6001): the FTDI VCP
+  driver is already installed (ftdibus.inf/ftdiport.inf 2.12.28.0, Provider FTDI; ftdichip.com gives 403 from
+  this network, no download needed). "Unbekanntes USB-Gerät (Fehler beim Anfordern einer Gerätebeschreibung)"
+  = USB\VID_0000&PID_0002, hardware id USB\DEVICE_DESCRIPTOR_FAILURE -> the device does not even enumerate, no
+  driver can match. The FTDI `USB Serial Converter` was stuck in CM_PROB_FAILED_START (code 10); an elevated
+  `pnputil /restart-device` did not help, `pnputil /remove-device` + `pnputil /scan-devices` (UAC via
+  Start-Process -Verb RunAs, script in %TEMP%) brought COM7 back (Status OK). App then configured itself:
+  config.json %APPDATA%\Paxx\data with spe1 COM7 (user clicked Scan + Save; scan API meanwhile raced and
+  returned empty because the user's scan held the port). Live round trip OK: operate.set -> accepted, state
+  standby/operate/standby, link connected. ~20 s later the FTDI dropped again ("Ein an das System
+  angeschlossenes Gerät funktioniert nicht" -> then "access denied" for every open, PnP still OK) - hardware
+  side (cable/port/USB board), needs replug; driver now reconnects on its own. Also note: an installed Paxx
+  exists at %LOCALAPPDATA%\Programs\paxx (user ran it once, electron-updater active). Driver change: quick
+  re-poll after a missed status (missRetryMs 150), "status not answered" only at FAIL_LIMIT.
 - 2026-12-19: user replugged the USB cable: Windows shows `USB Serial Converter` in status Error, problem
   code 10 (CM_PROB_FAILED_START), no COM port -> the app was started with `npm run app` (Electron window,
   UI 127.0.0.1, PGXL 9008 listening, zero amplifiers, link disconnected). Change: a first start that finds

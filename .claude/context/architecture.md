@@ -97,7 +97,10 @@ execute(command) -> Promise<{phase, reason?}> }`. Commands arrive already valida
     Robustness for a real link (2026-12-19): `ensureStatus()` retries a lost status answer (STATUS_TRIES = 2,
     statusTimeoutMs 1000), `pressAndRead(key, { verify })` reads once more when the state still looks like before
     the key, and a transport `close` starts `scheduleReconnect()` (reconnectMs = 2000: open the transport again,
-    restart the poll, back to CONNECTED). `handleClose` during stop() does not reconnect (`stopping` flag).
+    restart the poll, back to CONNECTED). `handleClose` during stop() does not reconnect (`stopping` flag). The
+    poll is single-flight (`pollPending`); after a missed status it polls again after `missRetryMs` (150) so the
+    panel does not stutter, and `status not answered` is logged only at the FAIL_LIMIT miss (link down) - single
+    lost answers on the flaky FTDI link are normal.
   - `SpeSimulator.js` byte-level amplifier stand-in and transport (ACK echo, 67-byte status, POWER_OFF silence,
     ignoreKeys/stuckKeys/remoteOn/latencyMs hooks).
 - `src/app/App.js`: createApp -> start/close. `src/index.js` standalone entry, `electron/main.js` shell.
