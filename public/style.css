@@ -33,6 +33,7 @@ html, body {
   position: relative;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;  /* narrow windows: wrap like the DC3 header instead of overflowing */
   gap: 22px;
   padding: 12px 24px;
   background: #05080a;
@@ -264,4 +265,5 @@ button.tab:hover { color: var(--fg); }
 .cond-ok { color: var(--muted); font-size: 12px; }
 .cond-row.is-offline .cond-amp { color: #fca5a5; }
 .lcd-cell[data-cell="FREQ"] .lcd-cell-value { font-size: 12px; }
-
+/* Dark scrollbar of the DM5XX Electron apps (Chromium: ::-webkit-scrollbar, Firefox: scrollbar-color). */
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:#0f1012}::-webkit-scrollbar-thumb{background:#33373f;border-radius:6px;border:3px solid #0f1012}::-webkit-scrollbar-thumb:hover{background:#808080}::-webkit-scrollbar-thumb:active{background:#ffb347}@supports not selector(::-webkit-scrollbar){html{scrollbar-color:#33373f #0f1012}}
