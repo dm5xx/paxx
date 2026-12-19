@@ -197,6 +197,12 @@
   simulator ('simulator' | 'none'), state dedupe in AmplifierService, public UI (index.html, style.css, app.js,
   panel.js), Playwright ui tests (5) + manual screenshot, docs/manual/index.md. Gotcha: `.key:hover` has higher
   specificity than `.key.is-active` - the active look needs `.is-active:hover` too.
+- 2026-12-19: version 0.2.0 built for the station PC (user takes the installer by USB): `npm run dist` ->
+  `dist/Paxx-Setup-0.2.0.exe` (122,982,762 bytes, 19:20), copy in `%USERPROFILE%\Downloads`; contains the
+  serial helper (app.asar.unpacked/resources/SerialHelper.exe), all keys (tuner.step/key.press), the power
+  level tile (level-btn), first start without config on an empty scan. E: drive was not mounted at build
+  time. Commit 49c980c (version 0.2.0) pushed. Station note: old config with COM3 -> remove that amplifier
+  in Settings or delete %APPDATA%\Paxx\data\config.json for a fresh scan.
 - 2026-12-19: user needs LOW/MID/HIGH on the Expert (combiner setup); PGXL has no power level; decided:
   keeping it in Paxx is enough (no SPE-over-TCP bridge for now). UI: the "Power level" tile now has direct
   LOW/MID/HIGH buttons (powerlevel.set, current level amber/active, disabled when offline or not in
