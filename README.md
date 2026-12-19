@@ -13,7 +13,9 @@ port and RF-KIT RF2K-S over the network. Direct operation (UI, HTTP API) and the
 
 ## Contents
 
-- [What Paxx can do](#what-paxx-can-do) · [Supported amplifiers](#supported-amplifiers) · [Requirements](#requirements)
+- Getting started: [In simple words](#in-simple-words) · [Words you will meet](#words-you-will-meet) ·
+  [Try it in two minutes](#try-it-in-two-minutes-no-amplifier-needed) · [Step by step examples](#step-by-step-examples)
+- Reference: [What Paxx can do](#what-paxx-can-do) · [Supported amplifiers](#supported-amplifiers) · [Requirements](#requirements)
 - [Installing](#installing) (Windows installer, from the sources, data folder) · [First start](#first-start)
 - [Using the app](#using-the-app): [view boxes](#the-view-boxes), [SPE Expert panel](#spe-expert-panel),
   [RF-KIT panel](#rf-kit-rf2k-s-panel), [Global settings](#global-settings) (Auto operate, Combiner mode),
@@ -23,6 +25,245 @@ port and RF-KIT RF2K-S over the network. Direct operation (UI, HTTP API) and the
 - [PowerGenius XL bridge](#powergenius-xl-bridge-opslog-aethersdr-) · [Development](#development)
   ([code map](#code-map), [screenshots](#screenshots))
 - [Troubleshooting](#troubleshooting) · [Limits and open points](#limits-and-open-points) · [License and credits](#license-and-credits)
+
+---
+
+## In simple words
+
+A radio station sends its signal through an **amplifier**: a big box that makes the signal of the radio many
+times stronger before it goes to the antenna. Amplifiers have a front panel with keys and a display, and they sit
+somewhere in the shack, often not where you are.
+
+**Paxx puts that front panel on your screen.** You see the same keys, the same display and the same meters (how
+much power goes out, how warm the amplifier is, ...), and a click on a key does the same as pressing the real one.
+On top of that Paxx can pretend to be another, well-known amplifier (the *PowerGenius XL*), so logging programs
+such as OpsLog can switch your amplifier even though they do not know it.
+
+You do not need an amplifier to try Paxx: it has a **simulator**, a pretend amplifier inside the program.
+
+## Words you will meet
+
+| Word | What it means |
+|---|---|
+| **Amplifier** (amp, PA) | The box that makes the radio signal stronger. |
+| **Operate / Standby** | *Operate*: the amplifier amplifies. *Standby*: the signal of the radio goes through without being amplified. |
+| **Transmit (TX)** | The radio is sending right now. The TX light is on. |
+| **Band** | The part of the radio waves you use, named by its wave length in metres (20 m, 40 m, ...). |
+| **Antenna port (ANT)** | The socket on the amplifier where an antenna cable is plugged in. Many amplifiers have several. |
+| **Tuner / ATU** | A part that matches the antenna to the amplifier. **TUNE** starts it. |
+| **SWR** | A number that says how well the antenna fits. 1.0 is perfect, bigger numbers are worse. |
+| **Power level** | LOW, MID or HIGH: how strong the amplifier works. |
+| **W, V, A, °C** | Watt (power), Volt (voltage), Ampere (current), degrees Celsius (temperature). |
+| **COM port / serial port** | The connection over a USB cable between the PC and an SPE amplifier, named `COM3`, `COM4`, ... |
+| **PGXL / PowerGenius XL** | An amplifier made by 4O3A. Many programs know how to talk to it, so Paxx pretends to be one. |
+| **OpsLog, AetherSDR** | Station programs that can switch a PowerGenius XL, and therefore Paxx. |
+| **HTTP API** | Addresses (URLs) other programs can call to read values or press keys, without the window. |
+| **curl** | A small command-line program that calls such a URL. It comes with Git Bash. |
+| **Combiner** | Two or more amplifiers that feed one antenna together. *Combiner mode* keeps them in step. |
+| **Simulator** | A pretend amplifier inside Paxx, for trying things out. |
+
+## Try it in two minutes (no amplifier needed)
+
+**You need:** Windows, [Node.js](https://nodejs.org/) 22 or newer, this folder.
+
+1. Open **Git Bash** in this folder and install the parts Paxx needs (only the first time):
+
+   ```bash
+   npm install
+   ```
+
+2. Start Paxx with the simulator and without the PowerGenius XL part:
+
+   ```bash
+   PAXX_AMPLIFIER=simulator PAXX_PGXL_PORT=off PAXX_PORT=3100 npm start
+   ```
+
+   In **PowerShell** the same is
+   `$env:PAXX_AMPLIFIER='simulator'; $env:PAXX_PGXL_PORT='off'; $env:PAXX_PORT='3100'; npm start`.
+
+3. Paxx prints its address, for example:
+
+   ```text
+   Paxx 0.4.5 on http://127.0.0.1:3100
+   ```
+
+4. Open <http://127.0.0.1:3100> in your browser. You see one simulated **SPE Expert 2K-FA**:
+
+   ![The simulated SPE Expert 2K-FA in the browser](docs/manual/img/panel.png)
+
+5. Click **OPERATE**. The key turns amber and the OP light goes on. Below, in **Activity**, a new line appears
+   with the word **confirmed**: the (pretend) amplifier reported back that it really is in operate now.
+6. Stop Paxx with **Ctrl+C** in the Git Bash window.
+
+Nothing is saved in this mode: the simulator start reads and writes no `config.json`, and the Settings tab is
+read-only.
+
+## Step by step examples
+
+### Example 1: Press keys and read the answer
+
+**With:** the simulator from *Try it*, the browser.
+
+| You click | What happens |
+|---|---|
+| **OPERATE** | standby ↔ operate; Activity shows `confirmed` |
+| **LOW / MID / HIGH** in the *Power level* tile | the level is set directly, the current one is amber |
+| **TUNE** (once) | nothing is sent yet; the hint line says the key is armed |
+| **TUNE** (again within 3 s) | in standby the tuner starts; in operate it is refused: `failed – TUNE needs the amplifier in STANDBY` |
+| **BAND +** on a real 2K-FA | the amplifier keeps its band (it follows the radio), Activity says `unknown outcome – band did not change` |
+
+Every key ends up in **Activity** with an honest word: *confirmed*, *accepted*, *unknown outcome*, *failed* or
+*not supported* (explained in [Activity](#activity)).
+
+![Activity with confirmed, accepted and failed entries](docs/manual/img/activity.png)
+
+### Example 2: Switch the amplifier from the command line
+
+**Goal:** press keys without the window, for example from your own script.
+**With:** the simulator from *Try it* (port 3100) and `curl` in a second Git Bash window.
+
+Is Paxx there?
+
+```bash
+curl http://127.0.0.1:3100/api/v1/health
+```
+```json
+{"status":"ok","name":"paxx","version":"0.4.5"}
+```
+
+Switch to operate, then set the power level to MID:
+
+```bash
+curl -X POST http://127.0.0.1:3100/api/v1/commands -H 'content-type: application/json' \
+     -d '{"type":"operate.set","operate":true}'
+curl -X POST http://127.0.0.1:3100/api/v1/commands -H 'content-type: application/json' \
+     -d '{"type":"powerlevel.set","level":"MID"}'
+```
+```json
+{"phase":"confirmed","id":"c1"}
+{"phase":"confirmed","id":"c2"}
+```
+
+Try to start the tuner while in operate. Paxx refuses and says why:
+
+```bash
+curl -X POST http://127.0.0.1:3100/api/v1/commands -H 'content-type: application/json' -d '{"type":"tune.start"}'
+```
+```json
+{"phase":"failed","reason":"TUNE needs the amplifier in STANDBY","id":"c3"}
+```
+
+Read everything at once (shortened):
+
+```bash
+curl http://127.0.0.1:3100/api/v1/state
+```
+```json
+{"amplifierId":"spe","link":"connected","state":{"model":"2K-FA","mode":"operate","transmitting":false,
+ "bandMetres":160,"antenna":1,"input":1,"powerLevel":"MID","outputWatts":0, ...}, ...}
+```
+
+All commands are listed in [Commands](#commands).
+
+### Example 3: Watch the values live
+
+```bash
+curl -N http://127.0.0.1:3100/api/v1/events
+```
+
+This line stays open. First comes the whole state, then a new `event: state` block every time something changes,
+for example when you click OPERATE in the browser:
+
+```text
+event: state
+data: {"amplifierId":"spe","link":"connected","state":{"model":"2K-FA","mode":"standby", ...
+```
+
+Stop it with **Ctrl+C**. This is the same stream the browser page uses for its green **live** pill.
+
+### Example 4: Three amplifiers and Combiner mode
+
+**With:** the demo server the screenshots are made with: two simulated SPE 2K-FA and one simulated RF-KIT RF2K-S.
+
+```bash
+PORT=3104 node web-tests/serve-demo.js
+```
+
+Open <http://127.0.0.1:3104>. Each amplifier has its own box, stacked from top to bottom:
+
+![Three amplifiers: two SPE Expert 2K-FA and one RF-KIT RF2K-S](docs/manual/img/panel-3-amplifiers.png)
+
+1. In **Global settings** at the bottom click **Combiner mode** (it turns green).
+2. Click **OPERATE** in the first box. All three amplifiers go to operate.
+3. Click **HIGH** in one SPE box. Both SPE amplifiers go to HIGH. The RF-KIT has no power levels, so it is
+   skipped.
+
+![Combiner mode on: all three amplifiers in operate, both SPE on HIGH](docs/manual/img/combiner-mode-on.png)
+
+The same from the command line. The amplifier ids of the demo are `spe1`, `rfkit1` and `spe2`:
+
+```bash
+curl -X PUT http://127.0.0.1:3104/api/v1/combiner -H 'content-type: application/json' -d '{"enabled":true}'
+# {"combiner":{"enabled":true}}
+curl -X POST 'http://127.0.0.1:3104/api/v1/commands?amplifier=rfkit1' -H 'content-type: application/json' \
+     -d '{"type":"powerlevel.set","level":"HIGH"}'
+# {"phase":"not-supported","reason":"rfkit1 does not support powerlevel.set","id":"c1"}
+```
+
+The second answer shows how Paxx tells you that an amplifier cannot do something.
+
+### Example 5: Let OpsLog switch the amplifier (PowerGenius XL bridge)
+
+**Goal:** OpsLog's Operate / Standby buttons switch your amplifier.
+
+1. Start Paxx normally (installed app, or `npm start`). The PowerGenius XL part is on and listens on port
+   **9008** for the first amplifier. The **Settings** tab shows it in the line *PGXL endpoints*.
+2. In OpsLog add a **PowerGenius XL** amplifier with host `127.0.0.1` and port `9008` (OpsLog on another
+   computer: the address of the Paxx computer, and in Paxx *Listen address* `0.0.0.0`).
+3. OpsLog's Operate / Standby now switch the amplifier, and its meters show Paxx's values.
+
+What the two programs say to each other. This was recorded against the simulator (here on port 19008):
+
+```text
+Paxx  -> client:  V3.9.9                              "hello, I am a PowerGenius XL"
+client -> Paxx:   C1|status                           "how are you?"
+Paxx  -> client:  R1|0|state=IDLE bandA=160 bandB=160 fwd=30 ... temp=33 ...
+client -> Paxx:   C2|operate=0                        "go to standby"
+Paxx  -> client:  R2|0|                               "OK"
+client -> Paxx:   C3|status
+Paxx  -> client:  R3|0|state=STANDBY bandA=160 ...
+```
+
+`IDLE` means operate without transmitting. More fields: [PowerGenius XL bridge](#powergenius-xl-bridge-opslog-aethersdr-).
+
+### Example 6: Add an RF-KIT amplifier
+
+RF-KIT amplifiers are in the network and are not found by the scan. Add them by hand:
+
+1. Check that the amplifier answers: open `http://<its address>:8080/info` in the browser. It must show a short
+   JSON text.
+2. In Paxx open **Settings**, click **+ Add amplifier**, set *Type* to *RF-KIT (REST API, network)*, type the
+   **Host** (its IP address) and leave the **HTTP port** at 8080.
+3. Click **Save & apply**. The new box appears on the Panel page at once, no restart needed.
+
+![Settings tab with three amplifiers and their PGXL ports](docs/manual/img/settings-tab.png)
+
+### Example 7: Use your real SPE Expert
+
+1. Connect the amplifier with a short USB cable (a long one caused trouble on the bench, see
+   [Troubleshooting](#troubleshooting)) and switch it on.
+2. Install Paxx with `Paxx-Setup-<version>.exe` and start it. On the first start it searches the COM ports, finds
+   the SPE and remembers it in `config.json`. Details: [First start](#first-start).
+3. Found nothing? **Settings** → **Scan serial ports**, or pick the COM port by hand.
+
+If it is a real amplifier at a real station: only press keys when the station owner says it is OK.
+
+---
+
+# Reference
+
+Everything below describes Paxx in full detail.
+
 
 ## What Paxx can do
 
