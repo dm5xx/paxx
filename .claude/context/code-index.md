@@ -118,7 +118,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 
 ### src/endpoints/pgxl/
 
-- PgxlServer.js (185)
+- PgxlServer.js (202)
   decl: `PgxlServer`
   exports: `{`
 - PgxlStatusFormatter.js (83)
@@ -130,7 +130,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - ApiRoutes.js (226)
   decl: `health`, `amplifierPayload`, `statePayload`, `commandHandler`, `eventsHandler`, `configHandler`, `saveConfigHandler`, `autoOperateHandler`, `combinerHandler`, `buildApiRoutes`
   exports: `{ API_VERSION, SOURCE, SSE_HEARTBEAT_MS, buildApiRoutes, health, statePayload };`
-- HttpServer.js (158)
+- HttpServer.js (179)
   decl: `HttpServer`, `readBody`, `sendJson`
   exports: `{ HttpServer, MIME, MAX_BODY_BYTES };`
 - Router.js (28)
@@ -200,13 +200,13 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
   decl: `makeGroup`
 - health.test.js (68)
   decl: `start`
-- http-server.test.js (118)
+- http-server.test.js (133)
   decl: `makePublic`, `startServer`, `rawGet`
 - model.test.js (53)
 - parallel-sources.test.js (57)
 - pgxl-endpoint-outcomes.test.js (93)
   decl: `fakeRouterServer`
-- pgxl-endpoint.test.js (160)
+- pgxl-endpoint.test.js (180)
 - pgxl-helpers.js (92)
   decl: `sleep`, `TestClient`, `waitState`, `startEndpoint`
   exports: `{ TestClient, waitState, startEndpoint, sleep };`
@@ -271,6 +271,7 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - HEIGHT = 32  (electron/titlebar.js)
 - HELPER_REL = path.join('resources', 'SerialHelper.exe')  (src/adapters/SerialHelperTransport.js)
 - INTERNAL_ANTENNAS = 4  (src/drivers/rfkit/RfkitSimulator.js)
+- KEEPALIVE_MS = 30000  (src/endpoints/pgxl/PgxlServer.js)
 - KEY_NAMES = Object.freeze(Object.fromEntries(Object.entries(KEYS).map(([name, code]) => [...  (src/drivers/spe-expert/keys.js)
 - LIME = '#32cd32'  (electron/titlebar.js)
 - MAINS_VOLTS = 230  (src/endpoints/pgxl/PgxlStatusFormatter.js)
@@ -280,6 +281,8 @@ Files, declarations, exports and upper-case constants per folder. Open a file on
 - MAX_EXTERNAL_PORT = 16  (src/drivers/rfkit/RfkitProtocol.js)
 - MAX_INPUTS = 2  (src/core/model/commands.js)
 - MAX_INTERNAL_ANTENNA = 4  (src/drivers/rfkit/RfkitProtocol.js)
+- MAX_LINE_BYTES = 4096  (src/endpoints/pgxl/PgxlServer.js)
+- MAX_QUEUED_BYTES = 256 * 1024  (src/endpoints/pgxl/PgxlServer.js)
 - MENU_URL = '/__titlebar_menu'  (electron/titlebar.js)
 - MIN_EXTERNAL_PORT = 1  (src/drivers/rfkit/RfkitProtocol.js)
 - MIN_INTERNAL_ANTENNA = 1  (src/drivers/rfkit/RfkitProtocol.js)

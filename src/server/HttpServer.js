@@ -34,7 +34,12 @@ class HttpServer {
 
   /** Entry for every request from the HTTP server. */
   handle(req, res) {
-    const url = new URL(req.url, 'http://127.0.0.1');
+    let url;
+    try {
+      url = new URL(req.url, 'http://127.0.0.1');
+    } catch {
+      return sendJson(res, 400, { error: 'bad_request' }); // a request target that is no URL ("//")
+    }
     if (url.pathname.startsWith('/api/')) return this.handleApi(req, res, url);
     return this.handleStatic(req, res, url);
   }
@@ -64,7 +69,13 @@ class HttpServer {
 
   handleStatic(req, res, url) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'method_not_allowed' });
-    const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    let rel;
+    try {
+      rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    } catch {
+      return sendJson(res, 400, { error: 'bad_request' }); // broken percent escape
+    }
+    if (rel.includes('\0')) return sendJson(res, 400, { error: 'bad_request' }); // fs would throw synchronously
     const file = path.resolve(this.publicDir, rel);
     // a path that climbs out of publicDir is not served, whatever it looks like after URL normalisation
     if (file !== this.publicDir && !file.startsWith(this.publicDir + path.sep)) return sendJson(res, 404, { error: 'not_found' });
@@ -84,7 +95,17 @@ class HttpServer {
    * @returns {Promise<{host: string, port: number, url: string}>}
    */
   listen(port = 0, host = '127.0.0.1') {
-    this.server = http.createServer((req, res) => this.handle(req, res));
+    // No request may end the process: handle() runs outside any try block of Node's, so an exception or a
+    // rejected promise here would be an uncaught error.
+    this.server = http.createServer((req, res) => {
+      Promise.resolve()
+        .then(() => this.handle(req, res))
+        .catch((e) => {
+          this.log(`request ${req.method} ${req.url}: ${e.message}`);
+          if (!res.headersSent) sendJson(res, 500, { error: 'internal_error' });
+          else res.destroy();
+        });
+    });
     this.server.on('connection', (socket) => {
       this.sockets.add(socket);
       socket.on('close', () => this.sockets.delete(socket));

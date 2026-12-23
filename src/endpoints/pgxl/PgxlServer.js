@@ -13,6 +13,12 @@ const PROTOCOL_VERSION = '3.9.9';
 /** Refusal codes a real PGXL uses (AetherSDR protocol tests): non-zero code with an empty body. */
 const CODE_BAD_PARAMETER = '50000013';
 const CODE_UNKNOWN_COMMAND = '50000015';
+/** Longest request line; a client that sends more without a line end is dropped (no command is near this). */
+const MAX_LINE_BYTES = 4096;
+/** Unsent replies per client; above it the client does not read any more and is dropped. */
+const MAX_QUEUED_BYTES = 256 * 1024;
+/** TCP keep-alive probe delay: a client that vanished without FIN/RST is found and its socket freed. */
+const KEEPALIVE_MS = 30000;
 
 /**
  * Emulated PowerGenius XL on TCP (default port 9008) for clients like OpsLog or AetherSDR
@@ -77,6 +83,7 @@ class PgxlServer {
 
   handleConnection(socket) {
     socket.setNoDelay(true);
+    socket.setKeepAlive(true, KEEPALIVE_MS);
     this.sockets.add(socket);
     socket.on('close', () => this.sockets.delete(socket));
     socket.on('error', () => {});
@@ -89,6 +96,10 @@ class PgxlServer {
       buffer = parts.pop();
       for (const line of parts) {
         if (line) this.handleLine(socket, line);
+      }
+      if (buffer.length > MAX_LINE_BYTES) {
+        this.log(`pgxl: client ${socket.remoteAddress} sent ${buffer.length} bytes without a line end, dropped`);
+        socket.destroy();
       }
     });
   }
@@ -176,7 +187,13 @@ class PgxlServer {
   }
 
   writeLine(socket, text) {
-    if (!socket.destroyed) socket.write(`${text}\n`);
+    if (socket.destroyed) return;
+    if (socket.writableLength > MAX_QUEUED_BYTES) {
+      this.log(`pgxl: client ${socket.remoteAddress} takes no replies (${socket.writableLength} bytes waiting), dropped`);
+      socket.destroy();
+      return;
+    }
+    socket.write(`${text}\n`);
   }
 }
 

@@ -7,7 +7,7 @@ const { PgxlServer, CODE_BAD_PARAMETER, CODE_UNKNOWN_COMMAND } = require('../src
 const {
   statusLine, stateName, wattsToDbm, swrToReturnLoss,
 } = require('../src/endpoints/pgxl/PgxlStatusFormatter');
-const { TestClient, startEndpoint, waitState } = require('./pgxl-helpers');
+const { TestClient, startEndpoint, waitState, sleep } = require('./pgxl-helpers');
 
 test('status formatter maps the generic state to the PGXL key=value fields', () => {
   assert.equal(stateName({ mode: 'standby' }), 'STANDBY');
@@ -156,5 +156,25 @@ test('several PGXL endpoints on one router: every source talks to its own amplif
     clientB.close();
     await first.close();
     await second.close();
+  }
+});
+
+test('a client that sends an endless line is dropped; other clients go on', async () => {
+  const { app, pgxlPort } = await startEndpoint();
+  try {
+    const good = await TestClient.connect(pgxlPort);
+    const flood = await TestClient.connect(pgxlPort);
+    const closed = new Promise((resolve) => flood.socket.once('close', resolve));
+    flood.socket.on('error', () => {});
+    const chunk = 'x'.repeat(16 * 1024); // no line end, ever
+    for (let i = 0; i < 16 && !flood.socket.destroyed; i += 1) {
+      flood.socket.write(chunk);
+      await sleep(5);
+    }
+    await Promise.race([closed, sleep(2000).then(() => { throw new Error('flooding client still connected'); })]);
+    assert.match(await good.request(1, 'ping'), /^R1\|0\|/);
+    good.close();
+  } finally {
+    await app.close();
   }
 });

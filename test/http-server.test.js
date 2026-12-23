@@ -116,3 +116,18 @@ test('a port already in use rejects the listen call', async () => {
     await first.server.close();
   }
 });
+
+test('malformed request paths are refused and the server stays up', async () => {
+  const { server, port } = await startServer([{ method: 'GET', path: '/api/ok', handler: (ctx) => ctx.json(200, { ok: true }) }], makePublic());
+  try {
+    // broken percent escape, NUL byte (fs throws synchronously), a target that is not a URL
+    for (const bad of ['/%E0%A4%A', '/%00', '/index.html%00', '//']) {
+      const res = await rawGet(port, bad);
+      assert.ok(res.status === 400 || res.status === 404, `${bad} -> ${res.status}`);
+    }
+    assert.equal((await rawGet(port, '/')).status, 200, 'static files still served');
+    assert.equal((await rawGet(port, '/api/ok')).status, 200, 'api still served');
+  } finally {
+    await server.close();
+  }
+});

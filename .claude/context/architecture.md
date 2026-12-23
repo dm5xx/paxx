@@ -189,6 +189,9 @@ the frames came in 2 Read chunks, complete until a device error).
 
 ## What exists (phase 5: PGXL endpoint)
 
+- Review 2026-12-23: HttpServer answers 400 for a request target that is no URL, a broken percent escape or a NUL byte
+  (each ended the process before: uncaught exception) and catches everything a request throws. PgxlServer drops a
+  client that sends more than 4 KiB without a line end or takes no replies (256 KiB waiting); TCP keep-alive 30 s.
 - `src/endpoints/pgxl/PgxlServer.js`: TCP server (default 9008), banner `V3.9.9\r\n` per connection, line
   parser (`C<seq>|<cmd>`, LF or CR LF), source `pgxl` of the router. Commands: `status` (answered at once
   from the snapshot), `operate=1|0` -> `operate.set` through EarlyReplyGate (`earlyReplyDelayMs`): early
